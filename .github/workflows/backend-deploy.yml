@@ -10,38 +10,45 @@ on:
 jobs:
   deploy-backend:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           lfs: true
-      
+
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
-          cache: 'pip'
-          cache-dependency-path: './backend/requirements.txt'
-      
-      - name: Install dependencies
-        run: |
-          cd backend
-          pip install -r requirements.txt
-          pip install huggingface_hub
-      
-      - name: Verify backend files
-        run: |
-          cd backend
-          ls -la
-          cat README.md | head -15
-          echo "Dockerfile contents:"
-          cat Dockerfile
-      
+          python-version: '3.12'
+
+      # Only the upload client is needed here. The application dependencies
+      # (torch, transformers) are installed by the Space's Docker build, not by CI.
+      - name: Install upload client
+        run: pip install huggingface_hub
+
       - name: Deploy to Hugging Face Space
         env:
           HF_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
           HF_SPACE_ID: ${{ secrets.HUGGINGFACE_SPACE_ID }}
+        working-directory: ./backend
         run: |
-          cd backend
-          python -c "from huggingface_hub import HfApi; api = HfApi(); api.upload_folder(folder_path='.', repo_id='$HF_SPACE_ID', repo_type='space', token='$HF_TOKEN')" 
+          python - <<'EOF'
+          import os
+          from huggingface_hub import HfApi
+
+          HfApi().upload_folder(
+              folder_path=".",
+              repo_id=os.environ["HF_SPACE_ID"],
+              repo_type="space",
+              token=os.environ["HF_TOKEN"],
+              ignore_patterns=[
+                  ".venv/**",
+                  "venv/**",
+                  "__pycache__/**",
+                  "*.pyc",
+                  "model_cache/**",
+                  ".env",
+              ],
+          )
+          EOF
