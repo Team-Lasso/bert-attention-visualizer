@@ -1,11 +1,11 @@
 # Pinned to the versions verified working locally and in the Docker image.
 # These require Python >= 3.12 (numpy 2.5); see the base image in Dockerfile.
 torch==2.13.0
-transformers==5.15.0
+transformers==5.25.0
 fastapi==0.141.1
 uvicorn==0.52.3
 pydantic==2.13.4
 python-multipart==0.0.32
 numpy==2.5.2
-nltk==3.10.3
+nltk==3.10.4
 scipy==1.18.1

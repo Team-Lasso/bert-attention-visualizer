@@ -26,6 +26,9 @@ models = ['bert-base-uncased', 'roberta-base', 'distilbert-base-uncased', 'Edwin
 [(AutoTokenizer.from_pretrained(m), AutoModel.from_pretrained(m), AutoModelForMaskedLM.from_pretrained(m)) for m in models]" \
     && chmod -R 777 /code/model_cache
 
+# The weights are in the image, so never wait on Hugging Face at runtime.
+ENV HF_HUB_OFFLINE=1
+
 # Copy all files from backend to the root of the container
 COPY . /code/
 
