@@ -2,11 +2,6 @@
 
 A tool for visualizing attention patterns in BERT, RoBERTa, DistilBERT, and TinyBERT models.
 
-## Project Structure
-
-- `frontend/`: React application with Vite for the UI
-- `backend/`: FastAPI Python service for model processing
-
 ## Features
 
 - **Multiple Transformer Models**: Supports BERT, RoBERTa, DistilBERT, and TinyBERT models
@@ -14,6 +9,74 @@ A tool for visualizing attention patterns in BERT, RoBERTa, DistilBERT, and Tiny
 - **Advanced Attention Analysis**: Raw attention, attention rollout, and attention flow visualization methods
 - **Word Masking & Prediction**: Analyze how models predict masked tokens
 - **Comparative Analysis**: Compare attention patterns before and after word replacement
+- **Model Comparison**: View two models side by side on the same sentence
+
+## Screenshots
+
+**Mask a word and see what the model predicts**
+
+![Masking "cat" in a sentence, with BERT's top five predictions](docs/images/masking.png)
+
+**Matrix view**: in this BERT head (layer 3, head 1), each word attends almost entirely to the next one.
+
+![Attention heatmap for BERT layer 3, head 1](docs/images/matrix-view.png)
+
+**Parallel view**: select a token to see where its attention goes.
+
+![Lines from the token "sat" to every other token, with percentages](docs/images/parallel-view.png)
+
+<details>
+<summary><b>Model comparison</b>: BERT and RoBERTa on the same sentence</summary>
+
+![Heatmaps for BERT and RoBERTa on the same sentence](docs/images/model-comparison.png)
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph FE["Frontend: React, TypeScript, D3 (Vercel)"]
+        Pages["Pages<br/>Visualizer, Compare, Guide"] --> Hooks["Hooks<br/>state and selection"]
+        Pages --> Charts["Charts<br/>matrix, parallel view, bars"]
+        Hooks --> Service["modelService.ts<br/>API calls"]
+        Pages --> Service
+    end
+    subgraph BE["Backend: FastAPI (Hugging Face Space, Docker)"]
+        Routes["Routes"] --> Models["Model cache<br/>PyTorch, Transformers"]
+        Routes --> Processing["attention_processing.py<br/>rollout and flow"]
+    end
+    Service -->|"JSON over HTTP"| Routes
+```
+
+1. The browser sends a sentence, a model name and a visualization method to the backend.
+2. The backend tokenizes the sentence, runs the model and collects the attention from every layer and head. Models stay in memory after their first use.
+3. For rollout and flow, it combines all layers into one matrix.
+4. The browser draws the result. Changing layer, head or view needs no new request; changing the method does.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /models` | List available models |
+| `POST /tokenize` | Split text into tokens |
+| `POST /attention` | Attention for a sentence (raw, rollout or flow) |
+| `POST /predict_masked` | Top predictions for a masked word |
+| `POST /attention_comparison` | Attention before and after replacing a word |
+
+### Project structure
+
+```
+frontend/src/
+  components/    pages and D3 charts
+  hooks/         app state: data, model, selection, view controls
+  services/      calls to the backend
+  data/          model descriptions
+backend/
+  main.py        local entry point (app_hf.py on Hugging Face)
+  routes/        one file per endpoint
+  models.py      supported models and the in-memory cache
+  attention_processing.py   rollout and flow
+docs/            specifications, design and testing notes
+```
 
 ## Attention Visualization Methods
 
@@ -48,6 +111,8 @@ For frontend deployment:
 For backend deployment:
 - `HUGGINGFACE_TOKEN`: Your Hugging Face API token
 - `HUGGINGFACE_SPACE_ID`: Your Hugging Face Space ID (e.g., username/space-name)
+
+In the Hugging Face Space settings, also set the variable `CORS_ALLOW_ORIGINS` to your frontend's address (e.g., `https://your-app.vercel.app`). Without it, browsers block requests from the deployed site.
 
 #### 3. Setup Vercel Project
 
