@@ -37,9 +37,14 @@ const isSpecialToken = (tokenText: string): boolean => {
  * token interaction hook
  * responsible for managing token selection, masking and prediction
  */
-export const useTokenInteraction = (currentData: AttentionData) => {
+export const useTokenInteraction = (
+  currentData: AttentionData,
+  // Tokens the charts currently show. Charts report positions in this list, but selection
+  // is stored as a position in the full sentence so hiding tokens cannot shift it.
+  visibleTokens: { originalIndex: number }[]
+) => {
   // states
-  const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
+  const [selectedOriginalIndex, setSelectedOriginalIndex] = useState<number | null>(null);
   const [maskedTokenIndex, setMaskedTokenIndex] = useState<number | null>(null);
   const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
   const [predictionResults, setPredictionResults] = useState<WordPrediction[] | null>(null);
@@ -48,7 +53,7 @@ export const useTokenInteraction = (currentData: AttentionData) => {
 
   // reset all states
   const resetTokenInteractions = useCallback(() => {
-    setSelectedTokenIndex(null);
+    setSelectedOriginalIndex(null);
     setMaskedTokenIndex(null);
     setSelectedPrediction(null);
     setPredictionResults(null);
@@ -64,10 +69,7 @@ export const useTokenInteraction = (currentData: AttentionData) => {
       
       // Not allowed to mask special tokens
       const tokenText = currentData.tokens[tokenIndex].text;
-      console.log("tokenText", tokenText);
-      //!: this is not special token here any more, do we still need this?
       if (isSpecialToken(tokenText)) {
-        console.log(`Cannot mask special token: ${tokenText}`);
         return;
       }
 
@@ -82,6 +84,7 @@ export const useTokenInteraction = (currentData: AttentionData) => {
 
       // Set masking
       setMaskedTokenIndex(tokenIndex);
+      setPredictionResults(null);
       setSelectedPrediction(null);
       setCurrentModelId(modelId);
 
@@ -108,7 +111,10 @@ export const useTokenInteraction = (currentData: AttentionData) => {
     const handleTokenSelection = (e: Event) => {
       const customEvent = e as CustomEvent;
       if (customEvent.detail && "tokenIndex" in customEvent.detail) {
-        setSelectedTokenIndex(customEvent.detail.tokenIndex);
+        const tokenIndex: number | null = customEvent.detail.tokenIndex;
+        setSelectedOriginalIndex(
+          tokenIndex === null ? null : visibleTokens[tokenIndex]?.originalIndex ?? null
+        );
       }
     };
 
@@ -117,13 +123,13 @@ export const useTokenInteraction = (currentData: AttentionData) => {
     return () => {
       window.removeEventListener("token-selection-change", handleTokenSelection);
     };
-  }, []);
+  }, [visibleTokens]);
 
-  // get the text of the selected token
-  const selectedTokenText =
-    selectedTokenIndex !== null && currentData?.tokens
-      ? currentData.tokens[selectedTokenIndex].text
-      : null;
+  // Position of the selected token among the visible tokens, or null while it is hidden
+  const visibleIndex = visibleTokens.findIndex(
+    (token) => token.originalIndex === selectedOriginalIndex
+  );
+  const selectedTokenIndex = visibleIndex === -1 ? null : visibleIndex;
 
   return {
     // states
@@ -131,12 +137,10 @@ export const useTokenInteraction = (currentData: AttentionData) => {
     maskedTokenIndex,
     selectedPrediction,
     maskPredictions: predictionResults,
-    selectedTokenText,
     isLoadingPredictions,
     currentModelId,
 
     // operation functions
-    setSelectedTokenIndex,
     handleMaskWord,
     handleSelectPrediction,
     resetTokenInteractions,

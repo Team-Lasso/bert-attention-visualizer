@@ -7,7 +7,7 @@ const GuidePage: React.FC = () => {
         <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-50">
             {/* Consistent navbar */}
             <div className="bg-white shadow-sm border-b border-gray-200">
-                <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+                <div className="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2">
                     <Link to="/" className="text-indigo-600 hover:text-indigo-800 flex items-center">
                         <ArrowLeft size={20} className="mr-2" />
                         Back to Visualizer
@@ -15,7 +15,7 @@ const GuidePage: React.FC = () => {
                     <h1 className="text-xl font-semibold text-gray-800">
                         BERT Attention Guide
                     </h1>
-                    <div className="w-28"></div> {/* Empty div for balance */}
+                    <div className="hidden sm:block w-28"></div> {/* Empty div for balance */}
                 </div>
             </div>
 

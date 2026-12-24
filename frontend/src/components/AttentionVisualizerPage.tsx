@@ -5,6 +5,7 @@ import { pretrainedModels } from "../data/pretrainedModels";
 
 // Layout Components
 import AppHeader from "./layout/AppHeader";
+import ErrorMessage from "./ErrorMessage";
 
 // Model Components
 import PretrainedModelSelector from "./PretrainedModelSelector";
@@ -33,6 +34,9 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
     isProcessing,
     hasUserInput,
     currentSentence,
+    loadError,
+    dataModelId,
+    maskableTokens,
 
     // model information
     currentModel,
@@ -70,6 +74,7 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
     // Add comparison-related states and functions
     isComparing,
     isLoadingComparison,
+    comparisonError,
     comparisonData,
     comparisonView,
     exitComparison,
@@ -114,7 +119,7 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
       />
 
       {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-6 py-6">
+      <div className="max-w-6xl mx-auto px-4 pb-6">
         {/* Model Selector */}
         {showModelSelector && (
           <div className="animate-fadeIn mb-6">
@@ -128,6 +133,12 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
           </div>
         )}
 
+        {(loadError || comparisonError) && (
+          <div className="mb-6">
+            <ErrorMessage message={loadError || comparisonError} />
+          </div>
+        )}
+
         {/* Input Section - Three columns */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <SentenceInputSection
@@ -137,7 +148,7 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
           />
 
           <WordMaskingSection
-            tokens={tokensWithIndex}
+            tokens={maskableTokens}
             hasUserInput={hasUserInput}
             onMaskWord={handleMaskWord}
             maskedTokenIndex={maskedTokenIndex}
@@ -178,7 +189,7 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
               onTogglePercentages={togglePercentages}
               tokenVisibility={tokenVisibility}
               onToggleTokenVisibility={toggleTokenVisibility}
-              modelType={selectedModelId || "bert-base-uncased"}
+              modelType={dataModelId}
               hideSpecialTokens={hideSpecialTokens}
               onToggleHideSpecialTokens={toggleHideSpecialTokens}
             />

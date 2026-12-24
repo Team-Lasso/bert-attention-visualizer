@@ -1,14 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import * as d3 from 'd3';
 import { AttentionHead, Token } from '../types';
+import { readableTextColor } from '../utils/chart';
 
 interface AttentionMatrixProps {
   tokens: Token[];
   head: AttentionHead;
   width: number;
-  height: number;
   selectedTokenIndex: number | null;
-  skipTitle?: boolean;
   showPercentages?: boolean;
 }
 
@@ -16,9 +15,6 @@ interface AttentionMatrixProps {
  * Normalizes attention values to sum to 1 (100%) for each row
  */
 const normalizeAttentionValues = (attentionMatrix: number[][]): number[][] => {
-  console.log("Before normalization - row sums:", attentionMatrix.map(row =>
-    row.reduce((acc, val) => acc + val, 0).toFixed(2)
-  ));
 
   const normalized = attentionMatrix.map(row => {
     const sum = row.reduce((acc, val) => acc + val, 0);
@@ -28,9 +24,6 @@ const normalizeAttentionValues = (attentionMatrix: number[][]): number[][] => {
     return row.map(val => val / sum);
   });
 
-  console.log("After normalization - row sums:", normalized.map(row =>
-    row.reduce((acc, val) => acc + val, 0).toFixed(2)
-  ));
 
   return normalized;
 };
@@ -38,10 +31,6 @@ const normalizeAttentionValues = (attentionMatrix: number[][]): number[][] => {
 // Helper function to ensure percentages sum to 100%
 const formatPercentagesWithCorrectSum = (row: number[]): string[] => {
   // A little extra logging to see what's happening
-  console.log("Raw row values before percentage calculation:",
-    row.map(v => v.toFixed(4)).join(", "),
-    "Sum:", row.reduce((sum, v) => sum + v, 0).toFixed(4)
-  );
 
   // Step 1: Calculate the exact percentages
   const exactPercentages = row.map(val => val * 100);
@@ -54,10 +43,6 @@ const formatPercentagesWithCorrectSum = (row: number[]): string[] => {
   const remainingPercent = 100 - totalFloored;
 
   // Log the calculation
-  console.log("After floor:", flooredValues.join(", "),
-    "Sum:", totalFloored,
-    "Remaining:", remainingPercent
-  );
 
   // Step 4: Get the decimal parts to determine which values to round up
   const decimalParts = exactPercentages.map((val, i) => ({
@@ -76,13 +61,6 @@ const formatPercentagesWithCorrectSum = (row: number[]): string[] => {
     }
   }
 
-  // Final verification
-  const total = finalPercentages.reduce((sum, val) => sum + val, 0);
-  console.log("Final percentages:", finalPercentages.join(", "),
-    "Sum:", total,
-    total === 100 ? "✓" : "❌"
-  );
-
   // Step 7: Format as percentage strings
   return finalPercentages.map(val => `${val}%`);
 };
@@ -91,18 +69,14 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
   tokens,
   head,
   width,
-  height,
   selectedTokenIndex,
-  skipTitle = false,
   showPercentages = true
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!svgRef.current || !containerRef.current) return;
+    if (!svgRef.current) return;
 
-    const container = containerRef.current;
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
@@ -114,48 +88,19 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       console.warn(`Attention matrix size mismatch: matrix has ${matrixSize} values but we have ${tokens.length} tokens`);
     }
 
-    // Calculate base dimensions
-    const providedWidth = width;
-    const providedHeight = height;
-
-    // Dynamically calculate matrix dimensions based on token count
     const tokenCount = tokens.length;
 
-    // Calculate scaling factor - reduce size as token count increases, but not too much
-    const optimalTokensForFullSize = 15; // Number of tokens at which we use full size
-    const tokenCountFactor = tokenCount <= optimalTokensForFullSize ? 1 :
-      (Math.log10(tokenCount) / Math.log10(optimalTokensForFullSize));
-    const scaleFactor = Math.max(0.6, 1 - (tokenCountFactor * 0.25)); // Less aggressive scaling
+    // Fit the grid to the available width, but keep every cell big enough to read.
+    // Long sentences on narrow screens end up wider than the screen and scroll sideways.
+    const compact = width < 600;
+    const margin = { top: 120, right: 60, bottom: 60, left: compact ? 105 : 130 };
+    const cellSize = Math.max(24, Math.min(56, (width - margin.left - margin.right) / Math.max(tokenCount, 1)));
+    const gridSize = cellSize * tokenCount;
+    const calculatedWidth = Math.max(300, margin.left + gridSize + margin.right);
+    const calculatedHeight = margin.top + gridSize + margin.bottom;
 
-    // Adjust margin based on token count and size
-    const baseMargin = { top: 100, right: 30, bottom: 70, left: 100 }; // Increased left margin for angled labels
-    // For larger token counts, we need more space for labels
-    const margin = {
-      top: baseMargin.top,
-      right: baseMargin.right + (tokenCount > optimalTokensForFullSize ? 30 : 0),
-      bottom: baseMargin.bottom + (tokenCount > optimalTokensForFullSize ? 30 : 0),
-      left: baseMargin.left + (tokenCount > optimalTokensForFullSize ? 30 : 0)
-    };
-
-    // Determine if we need a larger matrix for many tokens
-    // For many tokens, expand the matrix size but limit to some reasonable maximum
-    const maxWidth = Math.min(1800, window.innerWidth * 0.98); // Increased maximum width
-    const maxHeight = window.innerHeight * 0.95; // Increased maximum height
-
-    // Calculate the dimensions needed for the visualization, giving more space per token
-    const calculatedWidth = Math.min(maxWidth, Math.max(providedWidth, tokenCount * 50 * scaleFactor)); // Increased size per token
-    const calculatedHeight = Math.min(maxHeight, Math.max(providedHeight, tokenCount * 50 * scaleFactor)); // Increased size per token
-
-    // Set the dimensions of the SVG
     svg.attr("width", calculatedWidth)
       .attr("height", calculatedHeight);
-
-    // Set container dimensions to match
-    container.style.width = `${calculatedWidth}px`;
-    container.style.height = `${calculatedHeight}px`;
-
-    const innerWidth = calculatedWidth - margin.left - margin.right;
-    const innerHeight = calculatedHeight - margin.top - margin.bottom;
 
     // Normalize the attention matrix so each row sums to 100%
     const normalizedAttention = normalizeAttentionValues(head.attention);
@@ -170,52 +115,18 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       return 0; // Default to 0 for out-of-bounds indices
     };
 
-    // Verify rows sum to 100% (approximately 1.0)
-    const rowSums = normalizedAttention.map(row =>
-      row.reduce((sum, val) => sum + val, 0)
-    );
-    console.log("Row sums in render (should all be close to 1.0):",
-      rowSums.map(val => val.toFixed(2))
-    );
-
-    // Double check: compare original to normalized values for first row
-    if (normalizedAttention.length > 0 && head.attention.length > 0) {
-      console.log("Original first row:", head.attention[0].map(v => (v * 100).toFixed(0) + "%"));
-      console.log("Normalized first row:", normalizedAttention[0].map(v => (v * 100).toFixed(0) + "%"));
-    }
-
-    // Calculate cell size based on available space and token count
-    const cellSize = Math.min(
-      innerWidth / tokenCount,
-      innerHeight / tokenCount
-    );
-
-    // Ensure minimum cell size
-    const minimumCellSize = Math.max(cellSize, 20); // Minimum cell size of 20px
-
     // Create main visualization group
     const g = svg
       .append("g")
       .attr("transform", `translate(${margin.left},${margin.top})`);
 
 
-    // Color scale for attention weights - using a more vibrant blue gradient
+    // Color scale for attention weights
     const colorScale = d3.scaleSequential(d3.interpolateBlues)
       .domain([0, d3.max(normalizedAttention.flat()) || 1]);
 
-    // Add background for better visibility
-    g.append("rect")
-      .attr("x", -5)
-      .attr("y", -5)
-      .attr("width", innerWidth + 10)
-      .attr("height", innerHeight + 10)
-      .attr("fill", "#f8fafc")
-      .attr("rx", 8)
-      .attr("ry", 8);
-
-    // Calculate font size based on cell size
-    const fontSize = Math.min(12, Math.max(8, minimumCellSize / 3)); // Increased min font size
-    const labelFontSize = Math.min(14, Math.max(10, 14 * scaleFactor)); // Increased label font size
+    const fontSize = Math.min(13, cellSize / 2.7);
+    const labelFontSize = 12;
 
     // Create the heatmap cells with animation
     for (let i = 0; i < tokenCount; i++) {
@@ -259,7 +170,7 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
         // Animate fill color
         cell.transition()
           .duration(500)
-          .delay(i * 20 + j * 20) // Stagger the animations
+          .delay((i + j) * 300 / tokenCount) // Stagger the animations
           .attr("fill", cellColor);
 
         // Add tooltip
@@ -269,48 +180,21 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
         // Add percentage text for all cells, adapting size for readability
         // Only show percentages if showPercentages is true
         if (showPercentages) {
-          // Use a more aggressive opacity for better visibility
-          const textOpacity = Math.max(0.9, normalizedAttention[i][j] * 2);
-
-          // Dynamically adjust font size based on cell size for very small cells
-          const dynamicFontSize = Math.min(fontSize, Math.max(5, cellSize / 3.5));
-
-          // Improve contrast calculation for text color - use an even lower threshold
-          // For medium to dark cells, use white text with stronger opacity
-          const textColor = normalizedAttention[i][j] > 0.25 ? "white" : "black";
-
-          // Create percentage text with improved readability
-          const textElement = g.append("text")
+          g.append("text")
             .attr("x", j * cellSize + cellSize / 2)
             .attr("y", i * cellSize + cellSize / 2)
             .attr("text-anchor", "middle")
-            .attr("dominant-baseline", "middle")
-            .attr("font-size", `${dynamicFontSize}px`)
-            .attr("font-weight", "bold")
-            .attr("fill", textColor)
+            .attr("dominant-baseline", "central")
+            .attr("font-size", `${fontSize}px`)
+            .attr("font-weight", 500)
+            .attr("fill", readableTextColor(cellColor))
             .style("pointer-events", "none") // Let clicks reach the cell underneath
-            .attr("paint-order", "stroke") // Make the stroke appear behind the text
-            .attr("opacity", 0); // Start invisible
-
-          // Add stroke/outline for better contrast based on background
-          if (normalizedAttention[i][j] > 0.25) {
-            // For darker cells, add a dark outline around white text
-            textElement.attr("stroke", "#00008B")
-              .attr("stroke-width", "0.7px");
-          } else {
-            // For lighter cells, add a white outline around black text
-            textElement.attr("stroke", "white")
-              .attr("stroke-width", "1px");
-          }
-
-          // Set the text content
-          textElement.text(cellSize < 10 ? rowPercentages[j].replace('%', '') : percentage);
-
-          // Animate appearance
-          textElement.transition()
-            .duration(500)
-            .delay(i * 20 + j * 20 + 300) // Appear after cell coloring
-            .attr("opacity", textOpacity);
+            .attr("opacity", 0)
+            .text(percentage)
+            .transition()
+            .duration(300)
+            .delay((i + j) * 300 / tokenCount + 300) // Appear after cell coloring
+            .attr("opacity", 1);
         }
 
         // Add click event to cells
@@ -337,13 +221,12 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       .append("text")
       .attr("class", "x-label")
       .attr("x", (_, i) => i * cellSize + cellSize / 2)
-      .attr("y", -15) // Moved further up
-      .attr("text-anchor", "middle") // Back to middle anchor
-      .attr("dominant-baseline", "central") // Added for vertical centering
+      .attr("y", -8)
+      .attr("text-anchor", "start") // Labels start at their column and lean right
       .attr("font-size", `${labelFontSize}px`)
       .attr("fill", (_, i) => i === selectedTokenIndex ? "#3b82f6" : "#475569")
       .attr("font-weight", (_, i) => i === selectedTokenIndex ? "bold" : "normal")
-      .attr("transform", (_, i) => `rotate(-45, ${i * cellSize + cellSize / 2}, -15)`) // Adjusted rotation
+      .attr("transform", (_, i) => `rotate(-45, ${i * cellSize + cellSize / 2}, -8)`)
       .text(d => d.text)
       .style("cursor", "pointer");
 
@@ -356,7 +239,7 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       const textElement = d3.select(this);
       let textLength = (textElement.node() as SVGTextElement).getComputedTextLength();
       let text = textElement.text();
-      const maxWidth = cellSize * 2.5; // Increased max width for angled labels
+      const maxWidth = 80;
 
       if (textLength > maxWidth && text.length > 3) {
         // Truncate text and add ellipsis if it's too long
@@ -403,7 +286,7 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       const textElement = d3.select(this);
       let textLength = (textElement.node() as SVGTextElement).getComputedTextLength();
       let text = textElement.text();
-      const maxWidth = margin.left - 35; // Increased space for y-axis labels
+      const maxWidth = margin.left - 35;
 
       if (textLength > maxWidth && text.length > 3) {
         // Truncate text and add ellipsis if it's too long
@@ -424,123 +307,67 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       window.dispatchEvent(selectionEvent);
     });
 
-    // Add title with better styling
-    if (!skipTitle) {
-      svg.append("text")
-        .attr("x", calculatedWidth / 2)
-        .attr("y", 30) // Moved title down
-        .attr("text-anchor", "middle")
-        .attr("font-size", "16px") // Increased font size
-        .attr("font-weight", "bold")
-        .attr("fill", "#1e293b")
-        .text(head.headIndex === -1
-          ? "Average Attention Matrix"
-          : `Head ${head.headIndex + 1} Attention Matrix`);
-    }
-
     // Add axis titles
     svg.append("text")
-      .attr("x", calculatedWidth / 2)
-      .attr("y", calculatedHeight - 15)
+      .attr("x", margin.left + gridSize / 2)
+      .attr("y", margin.top + gridSize + 24)
       .attr("text-anchor", "middle")
-      .attr("font-size", "14px") // Increased font size
+      .attr("font-size", "13px")
       .attr("fill", "#64748b")
       .text("Target Tokens");
 
     svg.append("text")
       .attr("transform", "rotate(-90)")
-      .attr("x", -calculatedHeight / 2)
-      .attr("y", 20)
+      .attr("x", -(margin.top + gridSize / 2))
+      .attr("y", 14)
       .attr("text-anchor", "middle")
-      .attr("font-size", "14px") // Increased font size
+      .attr("font-size", "13px")
       .attr("fill", "#64748b")
       .text("Source Tokens");
 
-    // Add instructions when no token is selected
-    if (selectedTokenIndex === null) {
-      svg.append("text")
-        .attr("x", calculatedWidth / 2)
-        .attr("y", calculatedHeight - 30)
-        .attr("text-anchor", "middle")
-        .attr("font-size", "12px")
-        .attr("fill", "#64748b")
-        .text("Click on any token or cell to highlight attention patterns");
-    } else {
-      // Show selected token info
-      svg.append("text")
-        .attr("x", calculatedWidth / 2)
-        .attr("y", calculatedHeight - 30)
-        .attr("text-anchor", "middle")
-        .attr("font-size", "12px")
-        .attr("fill", "#3b82f6")
-        .attr("font-weight", "medium")
-        .text(`Selected: "${tokens[selectedTokenIndex].text}"`);
-    }
+    const selectedToken = selectedTokenIndex === null ? undefined : tokens[selectedTokenIndex];
+    svg.append("text")
+      .attr("x", compact ? 0 : margin.left + gridSize / 2)
+      .attr("y", margin.top + gridSize + 46)
+      .attr("text-anchor", compact ? "start" : "middle")
+      .attr("font-size", "12px")
+      .attr("fill", selectedToken ? "#3b82f6" : "#64748b")
+      .text(selectedToken
+        ? `Selected: "${selectedToken.text}"`
+        : "Click a token or cell to see where it attends");
 
-    // Add token count indicator when many tokens are present
-    if (tokenCount > 10) {
-      const tokenCountInfo = document.createElement('div');
-      tokenCountInfo.className = 'absolute top-2 right-2 bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-xs';
-      tokenCountInfo.textContent = `${tokenCount} tokens`;
-      container.appendChild(tokenCountInfo);
-    }
+    // Color legend, on its own row above the column labels
+    const legendWidth = 90;
+    const legendX = margin.left;
+    const gradient = svg.append("defs").append("linearGradient").attr("id", "attention-gradient");
+    gradient.append("stop").attr("offset", "0%").attr("stop-color", d3.interpolateBlues(0));
+    gradient.append("stop").attr("offset", "100%").attr("stop-color", d3.interpolateBlues(1));
 
-    // Add color legend
-    const legendWidth = Math.min(200, calculatedWidth * 0.3);
-    const legendHeight = 15;
-    const legendX = calculatedWidth - margin.right - legendWidth;
-    const legendY = 15;
-
-    // Create gradient for legend
-    const defs = svg.append("defs");
-    const linearGradient = defs.append("linearGradient")
-      .attr("id", "attention-gradient")
-      .attr("x1", "0%")
-      .attr("y1", "0%")
-      .attr("x2", "100%")
-      .attr("y2", "0%");
-
-    linearGradient.append("stop")
-      .attr("offset", "0%")
-      .attr("stop-color", colorScale(0));
-
-    linearGradient.append("stop")
-      .attr("offset", "100%")
-      .attr("stop-color", colorScale(1));
-
-    // Add legend rectangle
     svg.append("rect")
       .attr("x", legendX)
-      .attr("y", legendY)
+      .attr("y", 6)
       .attr("width", legendWidth)
-      .attr("height", legendHeight)
-      .style("fill", "url(#attention-gradient)")
+      .attr("height", 12)
       .attr("rx", 2)
-      .attr("ry", 2);
-
-    // Add legend labels
+      .style("fill", "url(#attention-gradient)");
     svg.append("text")
-      .attr("x", legendX)
-      .attr("y", legendY - 5)
-      .attr("text-anchor", "start")
-      .attr("font-size", "10px")
-      .attr("fill", "#64748b")
-      .text("Low Attention");
-
-    svg.append("text")
-      .attr("x", legendX + legendWidth)
-      .attr("y", legendY - 5)
+      .attr("x", legendX - 6)
+      .attr("y", 16)
       .attr("text-anchor", "end")
-      .attr("font-size", "10px")
+      .attr("font-size", "11px")
       .attr("fill", "#64748b")
-      .text("High Attention");
+      .text("Low attention");
+    svg.append("text")
+      .attr("x", legendX + legendWidth + 6)
+      .attr("y", 16)
+      .attr("font-size", "11px")
+      .attr("fill", "#64748b")
+      .text("High");
 
-  }, [tokens, head, width, height, selectedTokenIndex, skipTitle, showPercentages]);
+  }, [tokens, head, width, selectedTokenIndex, showPercentages]);
 
   return (
-    <div ref={containerRef} className="relative">
-      <svg ref={svgRef} className="mx-auto" />
-    </div>
+    <svg ref={svgRef} />
   );
 };
 

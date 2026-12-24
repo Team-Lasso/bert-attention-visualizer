@@ -53,7 +53,7 @@ const WordMaskingSection: React.FC<WordMaskingSectionProps> = ({
         />
       ) : (
         <div className="text-center p-8 bg-gray-50 rounded-lg flex-grow flex items-center justify-center">
-          <p className="text-gray-500">please input a sentence</p>
+          <p className="text-gray-500">Enter a sentence first</p>
         </div>
       )}
     </div>

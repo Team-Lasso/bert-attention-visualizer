@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from "react";
 import * as d3 from "d3";
 import { AttentionHead, Token } from "../types";
+import { readableTextColor } from "../utils/chart";
 
 /*
 this component is called in VisualizationDisplay.tsx
@@ -88,8 +89,13 @@ const ParallelView: React.FC<ParallelViewProps> = ({
     const scaleFactor = Math.max(0.5, 1 - tokenCountFactor * 0.5);
 
     // Calculate token dimensions
-    const tokenWidth = Math.max(minTokenWidth, baseTokenWidth * scaleFactor);
-    const percentageColumnWidth = Math.max(100, 100 * scaleFactor);
+    // Narrow screens get smaller columns so the whole diagram fits
+    const compact = width < 760;
+    const tokenWidth = compact
+      ? Math.min(minTokenWidth, Math.floor(width * 0.28))
+      : Math.max(minTokenWidth, baseTokenWidth * scaleFactor);
+    const percentageColumnWidth = compact ? 66 : 100;
+    const percentageGap = compact ? 6 : 30;
     const tokenHeight = Math.max(minTokenHeight, baseTokenHeight * scaleFactor);
     const tokenGap = Math.max(minTokenGap, baseTokenGap * scaleFactor);
     const totalTokenHeight = tokenHeight + tokenGap;
@@ -140,11 +146,13 @@ const ParallelView: React.FC<ParallelViewProps> = ({
     const containerWidth = providedWidth;
 
     // Adjust between column gap based on available space
-    const betweenColumnGap = Math.max(200, 120 * scaleFactor); // Increased minimum gap to 50px and base value to 120
+    const betweenColumnGap = compact
+      ? containerWidth - tokenWidth * 2 - percentageGap - percentageColumnWidth - 12
+      : 200;
 
     // Total content width
     const totalContentWidth =
-      tokenWidth * 2 + percentageColumnWidth + betweenColumnGap * 2;
+      tokenWidth * 2 + betweenColumnGap + percentageGap + percentageColumnWidth;
 
     // Calculate left offset to center the entire layout
     const leftOffset = Math.max(0, (containerWidth - totalContentWidth) / 2);
@@ -152,7 +160,7 @@ const ParallelView: React.FC<ParallelViewProps> = ({
     // Calculate column positions with proper centering
     const sourceColX = leftOffset;
     const targetColX = sourceColX + tokenWidth + betweenColumnGap;
-    const percentageColX = targetColX + tokenWidth + 30; // Fixed smaller gap of 30px instead of betweenColumnGap/2
+    const percentageColX = targetColX + tokenWidth + percentageGap;
 
     // Create main layout
     const mainLayout = document.createElement("div");
@@ -161,28 +169,35 @@ const ParallelView: React.FC<ParallelViewProps> = ({
 
     // Create header
     const header = document.createElement("div");
-    header.className = "flex w-full mb-8 px-2"; // Increased bottom margin
+    header.className = "flex w-full mb-4";
     header.style.paddingLeft = `${leftOffset}px`; // Align headers with columns
 
     const sourceHeader = document.createElement("div");
-    sourceHeader.className = "font-bold text-slate-700 text-xl"; // Increased font size
     sourceHeader.style.width = `${tokenWidth}px`;
     sourceHeader.style.textAlign = "center";
     sourceHeader.textContent = "Source Tokens";
 
     const targetHeader = document.createElement("div");
-    targetHeader.className = "font-bold text-slate-700 text-xl"; // Increased font size
     targetHeader.style.width = `${tokenWidth}px`;
     targetHeader.style.textAlign = "center";
     targetHeader.style.marginLeft = `${betweenColumnGap}px`;
     targetHeader.textContent = "Target Tokens";
 
     const percentageHeader = document.createElement("div");
-    percentageHeader.className = "font-bold text-slate-700 text-xl"; // Increased font size
     percentageHeader.style.width = `${percentageColumnWidth}px`;
     percentageHeader.style.textAlign = "center";
-    percentageHeader.style.marginLeft = `${25}px`; //! chen chenged this, now is a fixed value, maybe wrong
+    percentageHeader.style.marginLeft = `${percentageGap}px`;
     percentageHeader.textContent = "Attention";
+
+    [sourceHeader, targetHeader, percentageHeader].forEach((element) => {
+      element.className = `flex-shrink-0 font-bold text-slate-700 ${compact ? "text-xs" : "text-lg"}`;
+    });
+    if (tokens.length > 0 && selectedTokenIndex === null) {
+      const hint = document.createElement("p");
+      hint.className = "mb-4 text-center text-sm text-gray-500";
+      hint.textContent = "Click a source token to see where it attends";
+      mainLayout.appendChild(hint);
+    }
 
     header.appendChild(sourceHeader);
     header.appendChild(targetHeader);
@@ -307,9 +322,10 @@ const ParallelView: React.FC<ParallelViewProps> = ({
 
       const sourceToken = document.createElement("div");
       sourceToken.className =
-        "rounded-md flex items-center justify-center font-medium text-white cursor-pointer transition-all";
+        "rounded-md flex items-center justify-center font-medium cursor-pointer transition-all";
       sourceToken.style.height = `${tokenHeight}px`;
       sourceToken.style.backgroundColor = color;
+      sourceToken.style.color = readableTextColor(color);
       sourceToken.style.boxShadow = "0 2px 4px rgba(0,0,0,0.1)";
       sourceToken.textContent = token.text;
       sourceToken.dataset.index = i.toString();
@@ -324,7 +340,7 @@ const ParallelView: React.FC<ParallelViewProps> = ({
       sourceToken.style.overflow = "hidden";
       sourceToken.style.textOverflow = "ellipsis";
       sourceToken.style.whiteSpace = "nowrap";
-      sourceToken.style.padding = "0 12px"; // Increased padding for better text display
+      sourceToken.style.padding = compact ? "0 4px" : "0 12px";
 
       // Add enhanced selection effect
       if (selectedTokenIndex === i) {
@@ -374,9 +390,10 @@ const ParallelView: React.FC<ParallelViewProps> = ({
 
       const targetToken = document.createElement("div");
       targetToken.className =
-        "rounded-md flex items-center justify-center font-medium text-white";
+        "rounded-md flex items-center justify-center font-medium";
       targetToken.style.height = `${tokenHeight}px`;
       targetToken.style.backgroundColor = color;
+      targetToken.style.color = readableTextColor(color);
       targetToken.style.boxShadow = "0 2px 4px rgba(0,0,0,0.1)";
       targetToken.textContent = token.text;
       targetToken.style.fontSize = `${fontSize}px`; // Apply same font size
@@ -385,7 +402,7 @@ const ParallelView: React.FC<ParallelViewProps> = ({
       targetToken.style.overflow = "hidden";
       targetToken.style.textOverflow = "ellipsis";
       targetToken.style.whiteSpace = "nowrap";
-      targetToken.style.padding = "0 12px"; // Increased padding
+      targetToken.style.padding = compact ? "0 4px" : "0 12px";
 
       targetTokenWrap.appendChild(targetToken);
       targetTokenElements.push(targetToken);
@@ -511,9 +528,9 @@ const ParallelView: React.FC<ParallelViewProps> = ({
               // Create percentage badge with improved styling
               const badge = document.createElement("div");
               badge.className =
-                "font-bold text-center transition-all px-3 py-1 rounded-md";
+                `font-bold text-center transition-all py-1 rounded-md ${compact ? "px-1" : "px-3"}`;
               badge.style.width = "90%";
-              badge.style.color = colors[selectedTokenIndex % colors.length];
+              badge.style.color = "#1e293b";
               badge.style.backgroundColor = `${colors[selectedTokenIndex % colors.length]
                 }15`; // Very light background of the same color
               badge.style.border = `1px solid ${colors[selectedTokenIndex % colors.length]
@@ -522,7 +539,7 @@ const ParallelView: React.FC<ParallelViewProps> = ({
                 1,
                 Math.max(0.85, value * 2)
               ).toString(); // Increased minimum opacity
-              badge.style.fontSize = `${Math.max(14, 18 * scaleFactor)}px`; // Larger font size
+              badge.style.fontSize = `${compact ? 12 : Math.max(14, 18 * scaleFactor)}px`;
               badge.textContent = percentageText;
 
               // Animate appearance
@@ -579,30 +596,6 @@ const ParallelView: React.FC<ParallelViewProps> = ({
           });
         }
       }, 50); // Small delay to ensure DOM rendering is complete
-    }
-
-    // Add instructions in the content area with improved styling
-    if (tokens.length > 0 && selectedTokenIndex === null) {
-      const instructionOverlay = document.createElement("div");
-      instructionOverlay.className =
-        "absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none";
-      instructionOverlay.innerHTML = `
-        <div class="bg-white/90 backdrop-blur-sm p-5 rounded-lg shadow-lg text-center">
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mx-auto mb-3 text-indigo-600"><path d="M12 22v-5"></path><path d="M9 8V2"></path><path d="M15 8V2"></path><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"></path></svg>
-          <div class="text-lg font-medium text-gray-800 mb-1">Click any source token</div>
-          <div class="text-sm text-gray-600">to see its attention connections</div>
-        </div>
-      `;
-      innerContent.appendChild(instructionOverlay);
-    }
-
-    // Add token count info when many tokens are present
-    if (tokens.length > 10) {
-      const tokenCountInfo = document.createElement("div");
-      tokenCountInfo.className =
-        "absolute top-2 right-2 bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-xs";
-      tokenCountInfo.textContent = `${tokens.length} tokens`;
-      contentArea.appendChild(tokenCountInfo);
     }
 
     // Add event listener for token selection

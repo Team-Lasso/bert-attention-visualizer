@@ -4,6 +4,7 @@ import { AttentionData, WordAttentionData } from "../../types";
 import AttentionMatrix from "../AttentionMatrix";
 import ParallelView from "../ParallelView";
 import WordAttentionBarChart from "../WordAttentionBarChart";
+import ResponsiveWidth from "./ResponsiveWidth";
 import { VisualizationMethod } from "./VisualizationMethodSelector";
 
 interface AttentionComparisonViewProps {
@@ -125,8 +126,8 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
     return (
         <div className="flex flex-col space-y-6">
             {/* Header with comparison info and back button */}
-            <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100">
-                <div className="flex justify-between items-center mb-4">
+            <div className="bg-white rounded-xl shadow-md p-3 sm:p-5 border border-indigo-100">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                     <div className="text-lg font-semibold text-gray-800 flex items-center">
                         <span className="text-indigo-600 mr-2">Attention Comparison</span>
                     </div>
@@ -145,8 +146,8 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
             {/* Visualization Views - Changed from grid to flex column for more space */}
             <div className="flex flex-col gap-8">
                 {/* Before View */}
-                <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100 w-full overflow-hidden">
-                    <div className="flex items-center justify-between mb-4">
+                <div className="bg-white rounded-xl shadow-md p-3 sm:p-5 border border-indigo-100 w-full overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h2 className="text-lg font-semibold text-gray-800 flex items-center">
                             {activeView === "matrix" ? (
                                 <Grid size={20} className="mr-2 text-indigo-600" />
@@ -160,7 +161,7 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
                                 </span>
                             )}
                         </h2>
-                        <div className="text-sm text-gray-500 flex items-center">
+                        <div className="text-sm text-gray-500 flex flex-wrap items-center gap-y-1">
                             {isAggregateMethod ? (
                                 <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
                                     Aggregated across all layers and heads
@@ -186,34 +187,41 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
 
                     <div className="flex justify-center">
                         {activeView === "matrix" ? (
-                            <AttentionMatrix
-                                tokens={beforeTokensWithIndex}
-                                head={{
-                                    ...beforeHeadData,
-                                    headIndex: selectedHead
-                                }}
-                                width={1000}
-                                height={600}
-                                selectedTokenIndex={selectedTokenIndex}
-                            />
+                            <ResponsiveWidth maxWidth={1000}>
+                              {(width) => (
+                                <AttentionMatrix
+                                    tokens={beforeTokensWithIndex}
+                                    head={{
+                                        ...beforeHeadData,
+                                        headIndex: selectedHead
+                                    }}
+                                    width={width}
+                                    selectedTokenIndex={selectedTokenIndex}
+                                />
+                              )}
+                            </ResponsiveWidth>
                         ) : (
-                            <ParallelView
-                                tokens={beforeTokensWithIndex}
-                                head={{
-                                    ...beforeHeadData,
-                                    headIndex: selectedHead
-                                }}
-                                width={1000}
-                                height={beforeData.tokens.length <= 10 ? 400 : 700}
-                                selectedTokenIndex={selectedTokenIndex}
-                            />
+                            <ResponsiveWidth maxWidth={1000}>
+                              {(width) => (
+                                <ParallelView
+                                    tokens={beforeTokensWithIndex}
+                                    head={{
+                                        ...beforeHeadData,
+                                        headIndex: selectedHead
+                                    }}
+                                    width={width}
+                                    height={beforeData.tokens.length <= 10 ? 400 : 700}
+                                    selectedTokenIndex={selectedTokenIndex}
+                                />
+                              )}
+                            </ResponsiveWidth>
                         )}
                     </div>
                 </div>
 
                 {/* After View */}
-                <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100 w-full overflow-hidden">
-                    <div className="flex items-center justify-between mb-4">
+                <div className="bg-white rounded-xl shadow-md p-3 sm:p-5 border border-indigo-100 w-full overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h2 className="text-lg font-semibold text-gray-800 flex items-center">
                             {activeView === "matrix" ? (
                                 <Grid size={20} className="mr-2 text-indigo-600" />
@@ -227,7 +235,7 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
                                 </span>
                             )}
                         </h2>
-                        <div className="text-sm text-gray-500 flex items-center">
+                        <div className="text-sm text-gray-500 flex flex-wrap items-center gap-y-1">
                             {isAggregateMethod ? (
                                 <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
                                     Aggregated across all layers and heads
@@ -253,27 +261,34 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
 
                     <div className="flex justify-center">
                         {activeView === "matrix" ? (
-                            <AttentionMatrix
-                                tokens={afterTokensWithIndex}
-                                head={{
-                                    ...afterHeadData,
-                                    headIndex: selectedHead
-                                }}
-                                width={1000}
-                                height={600}
-                                selectedTokenIndex={selectedTokenIndex}
-                            />
+                            <ResponsiveWidth maxWidth={1000}>
+                              {(width) => (
+                                <AttentionMatrix
+                                    tokens={afterTokensWithIndex}
+                                    head={{
+                                        ...afterHeadData,
+                                        headIndex: selectedHead
+                                    }}
+                                    width={width}
+                                    selectedTokenIndex={selectedTokenIndex}
+                                />
+                              )}
+                            </ResponsiveWidth>
                         ) : (
-                            <ParallelView
-                                tokens={afterTokensWithIndex}
-                                head={{
-                                    ...afterHeadData,
-                                    headIndex: selectedHead
-                                }}
-                                width={1000}
-                                height={afterData.tokens.length <= 10 ? 400 : 700}
-                                selectedTokenIndex={selectedTokenIndex}
-                            />
+                            <ResponsiveWidth maxWidth={1000}>
+                              {(width) => (
+                                <ParallelView
+                                    tokens={afterTokensWithIndex}
+                                    head={{
+                                        ...afterHeadData,
+                                        headIndex: selectedHead
+                                    }}
+                                    width={width}
+                                    height={afterData.tokens.length <= 10 ? 400 : 700}
+                                    selectedTokenIndex={selectedTokenIndex}
+                                />
+                              )}
+                            </ResponsiveWidth>
                         )}
                     </div>
                 </div>
@@ -284,36 +299,44 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
                 <div className="flex flex-col gap-8">
                     {/* Before Bar Chart */}
                     {beforeWordAttentionData && (
-                        <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100">
-                            <div className="flex items-center justify-between mb-4">
+                        <div className="bg-white rounded-xl shadow-md p-3 sm:p-5 border border-indigo-100">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                                 <h2 className="text-lg font-semibold text-gray-800 flex items-center">
                                     Token Attention Distribution (Original)
                                 </h2>
                             </div>
                             <div className="flex justify-center">
-                                <WordAttentionBarChart
-                                    data={beforeWordAttentionData}
-                                    width={1000}
-                                    height={450}
-                                />
+                                <ResponsiveWidth maxWidth={1000}>
+                                  {(width) => (
+                                    <WordAttentionBarChart
+                                        data={beforeWordAttentionData}
+                                        width={width}
+                                        height={450}
+                                    />
+                                  )}
+                                </ResponsiveWidth>
                             </div>
                         </div>
                     )}
 
                     {/* After Bar Chart */}
                     {afterWordAttentionData && (
-                        <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100">
-                            <div className="flex items-center justify-between mb-4">
+                        <div className="bg-white rounded-xl shadow-md p-3 sm:p-5 border border-indigo-100">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                                 <h2 className="text-lg font-semibold text-gray-800 flex items-center">
                                     Token Attention Distribution (With "{replacementWord}")
                                 </h2>
                             </div>
                             <div className="flex justify-center">
-                                <WordAttentionBarChart
-                                    data={afterWordAttentionData}
-                                    width={1000}
-                                    height={450}
-                                />
+                                <ResponsiveWidth maxWidth={1000}>
+                                  {(width) => (
+                                    <WordAttentionBarChart
+                                        data={afterWordAttentionData}
+                                        width={width}
+                                        height={450}
+                                    />
+                                  )}
+                                </ResponsiveWidth>
                             </div>
                         </div>
                     )}

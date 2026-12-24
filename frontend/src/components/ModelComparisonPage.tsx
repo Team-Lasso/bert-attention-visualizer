@@ -1,10 +1,18 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { pretrainedModels } from "../data/pretrainedModels";
 import { ModelConfig, AttentionData } from "../types";
-import { fetchAttentionData } from "../services/modelService";
+import { fetchAttentionData, LOAD_ERROR } from "../services/modelService";
+import { MAX_WORDS, countWords, limitWords } from "../utils/words";
+import ErrorMessage from "./ErrorMessage";
 import VisualizationDisplay from "./visualization/VisualizationDisplay";
 import VisualizationControls from "./visualization/VisualizationControls";
+
+interface Comparison {
+    text: string;
+    modelA: ModelConfig;
+    modelB: ModelConfig;
+}
 
 const ModelComparisonPage: React.FC = () => {
     // Models selection state
@@ -12,6 +20,10 @@ const ModelComparisonPage: React.FC = () => {
     const [modelB, setModelB] = useState<ModelConfig | null>(null);
     const [inputSentence, setInputSentence] = useState("");
     const [isProcessing, setIsProcessing] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    // The sentence and models behind the charts on screen; the form may have changed since
+    const [compared, setCompared] = useState<Comparison | null>(null);
+    const latestRequest = useRef(0);
 
     // Visualization state
     const [dataA, setDataA] = useState<AttentionData | null>(null);
@@ -34,28 +46,33 @@ const ModelComparisonPage: React.FC = () => {
     const [wordAttentionDataA, setWordAttentionDataA] = useState<{ sourceWord: string; targetWords: string[]; attentionValues: number[] } | null>(null);
     const [wordAttentionDataB, setWordAttentionDataB] = useState<{ sourceWord: string; targetWords: string[]; attentionValues: number[] } | null>(null);
 
+    // Rollout and flow give one matrix for the whole model, repeated for every layer
+    const isAggregateMethod = visualizationMethod !== "raw";
+    const shownLayer = isAggregateMethod ? 0 : selectedLayer;
+    const shownHead = isAggregateMethod ? 0 : selectedHead;
+
     // Update current head data when layer or head changes
     useEffect(() => {
-        if (dataA?.layers && dataA.layers.length > selectedLayer &&
-            dataA.layers[selectedLayer].heads && dataA.layers[selectedLayer].heads.length > selectedHead) {
+        if (dataA?.layers && dataA.layers.length > shownLayer &&
+            dataA.layers[shownLayer].heads && dataA.layers[shownLayer].heads.length > shownHead) {
             setCurrentHeadDataA({
-                headIndex: selectedHead,
-                attention: dataA.layers[selectedLayer].heads[selectedHead].attention
+                headIndex: shownHead,
+                attention: dataA.layers[shownLayer].heads[shownHead].attention
             });
         } else {
             setCurrentHeadDataA(null);
         }
 
-        if (dataB?.layers && dataB.layers.length > selectedLayer &&
-            dataB.layers[selectedLayer].heads && dataB.layers[selectedLayer].heads.length > selectedHead) {
+        if (dataB?.layers && dataB.layers.length > shownLayer &&
+            dataB.layers[shownLayer].heads && dataB.layers[shownLayer].heads.length > shownHead) {
             setCurrentHeadDataB({
-                headIndex: selectedHead,
-                attention: dataB.layers[selectedLayer].heads[selectedHead].attention
+                headIndex: shownHead,
+                attention: dataB.layers[shownLayer].heads[shownHead].attention
             });
         } else {
             setCurrentHeadDataB(null);
         }
-    }, [dataA, dataB, selectedLayer, selectedHead]);
+    }, [dataA, dataB, shownLayer, shownHead]);
 
     // Update tokens when data changes
     useEffect(() => {
@@ -141,7 +158,7 @@ const ModelComparisonPage: React.FC = () => {
 
     // Handle input sentence change
     const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        setInputSentence(e.target.value);
+        setInputSentence(limitWords(e.target.value));
     };
 
     // Switch view for visualization
@@ -149,45 +166,64 @@ const ModelComparisonPage: React.FC = () => {
         setActiveView(view);
     }, []);
 
-    // Handle visualization method change
+    // Fetch both models; what is on screen only changes once both have succeeded
+    const runComparison = async (comparison: Comparison, method: 'raw' | 'rollout' | 'flow') => {
+        const request = ++latestRequest.current;
+        setIsProcessing(true);
+        setLoadError(null);
+
+        try {
+            const [attentionDataA, attentionDataB] = await Promise.all(
+                [comparison.modelA, comparison.modelB].map(model =>
+                    fetchAttentionData({
+                        text: comparison.text,
+                        model_name: model.id,
+                        visualization_method: method
+                    })
+                )
+            );
+            if (request !== latestRequest.current) return;
+
+            const maxLayer = Math.max(attentionDataA.layers.length, attentionDataB.layers.length) - 1;
+            setSelectedLayer(layer => Math.min(layer, maxLayer));
+            setDataA(attentionDataA);
+            setDataB(attentionDataB);
+            setCompared(comparison);
+            setVisualizationMethod(method);
+        } catch (error) {
+            if (request !== latestRequest.current) return;
+            console.error("Error fetching attention data:", error);
+            setLoadError(LOAD_ERROR);
+        } finally {
+            if (request === latestRequest.current) setIsProcessing(false);
+        }
+    };
+
+    // Changing the method reloads the charts that are already on screen
     const handleVisualizationMethodChange = (method: 'raw' | 'rollout' | 'flow') => {
-        setVisualizationMethod(method);
+        if (compared) {
+            runComparison(compared, method);
+        } else {
+            setVisualizationMethod(method);
+        }
     };
 
     // Handle form submission
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!inputSentence.trim() || !modelA || !modelB) return;
 
-        if (!inputSentence.trim() || !modelA || !modelB) {
-            return;
-        }
-
-        setIsProcessing(true);
         setSelectedTokenIndex(null); // Reset token selection
-
-        try {
-            // Fetch attention data for both models
-            const [attentionDataA, attentionDataB] = await Promise.all([
-                fetchAttentionData({
-                    text: inputSentence,
-                    model_name: modelA.id,
-                    visualization_method: visualizationMethod
-                }),
-                fetchAttentionData({
-                    text: inputSentence,
-                    model_name: modelB.id,
-                    visualization_method: visualizationMethod
-                })
-            ]);
-
-            setDataA(attentionDataA);
-            setDataB(attentionDataB);
-        } catch (error) {
-            console.error("Error fetching attention data:", error);
-        } finally {
-            setIsProcessing(false);
-        }
+        runComparison({ text: inputSentence.trim(), modelA, modelB }, visualizationMethod);
     };
+
+    // Explains an empty chart when one model has fewer layers than the other
+    const missingLayerMessage = (model: ModelConfig | undefined, data: AttentionData | null) => data && selectedLayer >= data.layers.length && (
+        <p className="p-6 text-center text-gray-600 bg-gray-50 rounded-lg">
+            {model?.name} has {data.layers.length} layers, so there is no layer {selectedLayer + 1} to show.
+            Choose a lower layer to compare both models.
+        </p>
+    );
 
     // Check if we can display visualizations
     const canShowVisualizations = dataA && dataB;
@@ -205,21 +241,21 @@ const ModelComparisonPage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-50">
-            <div className="flex flex-col space-y-6 max-w-6xl mx-auto p-6">
+            <div className="flex flex-col space-y-6 max-w-6xl mx-auto p-4 sm:p-6">
                 {/* Header with back navigation */}
-                <div className="flex items-center justify-between bg-white rounded-lg shadow p-4 mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-lg shadow p-4">
                     <Link to="/" className="text-indigo-600 hover:text-indigo-800 flex items-center">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
                             <path fillRule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 1.414L7.414 9H15a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clipRule="evenodd" />
                         </svg>
                         Back to Visualizer
                     </Link>
-                    <h1 className="text-2xl font-bold text-gray-800">Model Comparison</h1>
-                    <div className="w-24"></div> {/* Spacer for alignment */}
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-800">Model Comparison</h1>
+                    <div className="hidden sm:block w-24"></div> {/* Spacer for alignment */}
                 </div>
 
                 {/* Model Selection and Input Form */}
-                <div className="bg-white rounded-lg shadow p-6">
+                <div className="bg-white rounded-lg shadow p-4 sm:p-6">
                     <h2 className="text-xl font-semibold mb-4">Compare Two Models</h2>
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Input Sentence - moved to top */}
@@ -230,12 +266,11 @@ const ModelComparisonPage: React.FC = () => {
                                 rows={3}
                                 value={inputSentence}
                                 onChange={handleInputChange}
-                                placeholder="Type a paragraph to analyze (max 30 words)"
-                                maxLength={500}
+                                placeholder={`Type a sentence to analyze (max ${MAX_WORDS} words)`}
                                 required
                             />
                             <p className="mt-1 text-sm text-gray-500">
-                                {inputSentence.trim().split(/\s+/).filter(Boolean).length}/30 words
+                                {countWords(inputSentence)}/{MAX_WORDS} words
                             </p>
                         </div>
 
@@ -341,11 +376,13 @@ const ModelComparisonPage: React.FC = () => {
                             </div>
                         </div>
 
+                        <ErrorMessage message={loadError} />
+
                         {/* Submit Button */}
                         <div>
                             <button
                                 type="submit"
-                                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-md shadow transition duration-150 ease-in-out flex justify-center items-center"
+                                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-md shadow disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 ease-in-out flex justify-center items-center"
                                 disabled={isProcessing || !modelA || !modelB || !inputSentence.trim()}
                             >
                                 {isProcessing ? (
@@ -393,11 +430,15 @@ const ModelComparisonPage: React.FC = () => {
                             <div className="border-b border-gray-200 bg-gray-50 p-4">
                                 <h3 className="text-lg font-medium text-gray-900">Model Comparison: {activeView === "matrix" ? "Attention Matrix" : "Graph View"}</h3>
                                 <p className="text-sm text-gray-600">
-                                    Comparing Layer {selectedLayer + 1}, Head {selectedHead + 1} across both models
+                                    {isAggregateMethod
+                                        ? "Comparing attention combined across all layers and heads"
+                                        : `Comparing Layer ${selectedLayer + 1}, Head ${selectedHead + 1} across both models`}
                                 </p>
                                 {selectedTokenIndex !== null && (
                                     <div className="mt-2 p-2 bg-blue-100 rounded-md text-sm">
-                                        Showing attention for token: <span className="font-semibold">{tokensWithIndexA[selectedTokenIndex]?.text || ''}</span>
+                                        Token {selectedTokenIndex + 1}:{" "}
+                                        <span className="font-semibold">{tokensWithIndexA[selectedTokenIndex]?.text ?? "none"}</span> in {compared?.modelA.name},{" "}
+                                        <span className="font-semibold">{tokensWithIndexB[selectedTokenIndex]?.text ?? "none"}</span> in {compared?.modelB.name}
                                         <button
                                             className="ml-2 text-blue-600 hover:text-blue-800 text-xs underline"
                                             onClick={() => setSelectedTokenIndex(null)}
@@ -409,63 +450,59 @@ const ModelComparisonPage: React.FC = () => {
                             </div>
 
                             {/* Model A Visualization */}
-                            <div className="p-6 border-b border-gray-200">
+                            <div className="p-3 sm:p-6 border-b border-gray-200">
                                 <div className="flex items-center mb-4">
                                     <div className="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
                                     <h3 className="text-lg font-medium text-gray-900">
-                                        {modelA?.name || "Model A"}
+                                        {compared?.modelA.name || "Model A"}
                                     </h3>
                                 </div>
-                                <VisualizationDisplay
-                                    tokens={tokensWithIndexA}
-                                    currentHead={currentHeadDataA ? {
-                                        ...currentHeadDataA,
-                                        headIndex: selectedHead
-                                    } : {
-                                        headIndex: selectedHead,
-                                        attention: []
-                                    }}
-                                    selectedLayer={selectedLayer}
-                                    selectedHead={selectedHead}
-                                    selectedTokenIndex={selectedTokenIndex}
-                                    activeView={activeView}
-                                    wordAttentionData={wordAttentionDataA || {
-                                        sourceWord: '',
-                                        targetWords: [],
-                                        attentionValues: []
-                                    }}
-                                    visualizationMethod={visualizationMethod}
-                                />
+                                {currentHeadDataA ? (
+                                    <VisualizationDisplay
+                                        tokens={tokensWithIndexA}
+                                        currentHead={currentHeadDataA}
+                                        selectedLayer={selectedLayer}
+                                        selectedHead={selectedHead}
+                                        selectedTokenIndex={selectedTokenIndex !== null && tokensWithIndexA[selectedTokenIndex] ? selectedTokenIndex : null}
+                                        activeView={activeView}
+                                        wordAttentionData={wordAttentionDataA || {
+                                            sourceWord: '',
+                                            targetWords: [],
+                                            attentionValues: []
+                                        }}
+                                        visualizationMethod={visualizationMethod}
+                                    />
+                                ) : (
+                                    missingLayerMessage(compared?.modelA, dataA)
+                                )}
                             </div>
 
                             {/* Model B Visualization */}
-                            <div className="p-6">
+                            <div className="p-3 sm:p-6">
                                 <div className="flex items-center mb-4">
                                     <div className="w-3 h-3 bg-indigo-500 rounded-full mr-2"></div>
                                     <h3 className="text-lg font-medium text-gray-900">
-                                        {modelB?.name || "Model B"}
+                                        {compared?.modelB.name || "Model B"}
                                     </h3>
                                 </div>
-                                <VisualizationDisplay
-                                    tokens={tokensWithIndexB}
-                                    currentHead={currentHeadDataB ? {
-                                        ...currentHeadDataB,
-                                        headIndex: selectedHead
-                                    } : {
-                                        headIndex: selectedHead,
-                                        attention: []
-                                    }}
-                                    selectedLayer={selectedLayer}
-                                    selectedHead={selectedHead}
-                                    selectedTokenIndex={selectedTokenIndex}
-                                    activeView={activeView}
-                                    wordAttentionData={wordAttentionDataB || {
-                                        sourceWord: '',
-                                        targetWords: [],
-                                        attentionValues: []
-                                    }}
-                                    visualizationMethod={visualizationMethod}
-                                />
+                                {currentHeadDataB ? (
+                                    <VisualizationDisplay
+                                        tokens={tokensWithIndexB}
+                                        currentHead={currentHeadDataB}
+                                        selectedLayer={selectedLayer}
+                                        selectedHead={selectedHead}
+                                        selectedTokenIndex={selectedTokenIndex !== null && tokensWithIndexB[selectedTokenIndex] ? selectedTokenIndex : null}
+                                        activeView={activeView}
+                                        wordAttentionData={wordAttentionDataB || {
+                                            sourceWord: '',
+                                            targetWords: [],
+                                            attentionValues: []
+                                        }}
+                                        visualizationMethod={visualizationMethod}
+                                    />
+                                ) : (
+                                    missingLayerMessage(compared?.modelB, dataB)
+                                )}
                             </div>
                         </div>
 
@@ -480,7 +517,7 @@ const ModelComparisonPage: React.FC = () => {
                                 </p>
                                 <div className="mt-3 p-3 bg-blue-50 rounded text-sm text-blue-800">
                                     <strong>Tip:</strong> Click on a token to see how it attends to other tokens in the sequence.
-                                    The same token will be highlighted in both models for direct comparison.
+                                    Both models highlight the token at the same position. If they split words differently, that can be a different word.
                                 </div>
                             </div>
                         </div>

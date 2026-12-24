@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { Send } from "lucide-react";
+import { MAX_WORDS, countWords, limitWords } from "../utils/words";
 
 interface SentenceInputProps {
   onSentenceSubmit: (sentence: string) => void;
@@ -8,8 +9,6 @@ interface SentenceInputProps {
   hideTitle?: boolean;
 }
 
-const MAX_WORDS = 30;
-
 const SentenceInput: React.FC<SentenceInputProps> = ({
   onSentenceSubmit,
   isLoading,
@@ -17,23 +16,16 @@ const SentenceInput: React.FC<SentenceInputProps> = ({
   hideTitle = false,
 }) => {
   const [sentence, setSentence] = useState(initialValue);
-  const [wordCount, setWordCount] = useState(0);
-  const lastValidInput = useRef(initialValue);
+  const [wasShortened, setWasShortened] = useState(false);
+  const wordCount = countWords(sentence);
 
   // Update local state when initialValue changes
   useEffect(() => {
     if (initialValue) {
       setSentence(initialValue);
-      // Count words in initial value
-      const count = countWords(initialValue);
-      setWordCount(count);
-      lastValidInput.current = initialValue;
+      setWasShortened(false);
     }
   }, [initialValue]);
-
-  const countWords = (text: string): number => {
-    return text.trim().split(/\s+/).filter(Boolean).length;
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,34 +34,11 @@ const SentenceInput: React.FC<SentenceInputProps> = ({
     }
   };
 
-  // Custom change handler enforcing a word limit
+  // Keep the first MAX_WORDS words of long input and say so
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const inputValue = e.target.value;
-
-    // If deleting text, always allow it
-    if (inputValue.length < sentence.length) {
-      const newCount = countWords(inputValue);
-      setSentence(inputValue);
-      setWordCount(newCount);
-      lastValidInput.current = inputValue;
-      return;
-    }
-
-    // Split the value by whitespace and filter out any empty strings
-    const words = inputValue.split(/\s+/).filter(Boolean);
-    const currentWordCount = words.length;
-
-    // Only update if within the limit
-    if (currentWordCount <= MAX_WORDS) {
-      setSentence(inputValue);
-      setWordCount(currentWordCount);
-      lastValidInput.current = inputValue;
-    } else {
-      // If exceeded, keep the last valid input
-      setSentence(lastValidInput.current);
-      // Optional: Show feedback to user that limit is reached
-      // e.g., flash the word count or show a temporary message
-    }
+    const limited = limitWords(e.target.value);
+    setSentence(limited);
+    setWasShortened(limited !== e.target.value);
   };
 
   return (
@@ -88,21 +57,20 @@ const SentenceInput: React.FC<SentenceInputProps> = ({
             placeholder="E.g., The cat sat on the mat"
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all resize-none"
             disabled={isLoading}
-            rows={3}
+            rows={4}
           />
           <div className="flex justify-between">
             <span className={`text-xs ${wordCount >= MAX_WORDS ? 'text-red-500 font-medium' : 'text-gray-500'}`}>
-              {wordCount}/{MAX_WORDS} words
+              {wordCount}/{MAX_WORDS} words{wasShortened && " (extra words removed)"}
             </span>
             {sentence && (
               <button
                 type="button"
                 onClick={() => {
                   setSentence("");
-                  setWordCount(0);
-                  lastValidInput.current = "";
+                  setWasShortened(false);
                 }}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Clear
               </button>

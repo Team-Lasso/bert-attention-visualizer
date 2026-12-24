@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { AttentionData } from "../types";
-import { getAttentionComparison } from "../services/modelService";
+import { getAttentionComparison, LOAD_ERROR } from "../services/modelService";
 import { VisualizationMethod } from "../components/visualization/VisualizationMethodSelector";
 
 /**
@@ -25,6 +25,7 @@ export const useAttentionComparison = () => {
         visualizationMethod: "raw"
     });
     const [isLoadingComparison, setIsLoadingComparison] = useState(false);
+    const [comparisonError, setComparisonError] = useState<string | null>(null);
     const [comparisonView, setComparisonView] = useState<"matrix" | "parallel">("parallel");
 
     // Function to start a comparison
@@ -36,15 +37,11 @@ export const useAttentionComparison = () => {
         visualizationMethod: VisualizationMethod = "raw"
     ) => {
         setIsLoadingComparison(true);
+        setComparisonError(null);
         setIsComparing(true);
 
         try {
-            console.log(`Starting comparison for "${text}" with replacement "${replacementWord}" at index ${maskIndex} using ${modelId}`);
-            console.log(`Visualization method: ${visualizationMethod}`);
 
-            // Different handling based on model type (BERT vs RoBERTa)
-            const isRoberta = modelId.includes('roberta');
-            console.log(`Using ${isRoberta ? 'RoBERTa' : 'BERT'} comparison logic`);
 
             const { before_attention, after_attention } = await getAttentionComparison(
                 text,
@@ -63,10 +60,10 @@ export const useAttentionComparison = () => {
                 visualizationMethod: visualizationMethod
             });
 
-            console.log("Comparison data loaded successfully");
         } catch (error) {
             console.error("Error loading comparison data:", error);
             setIsComparing(false);
+            setComparisonError(LOAD_ERROR);
         } finally {
             setIsLoadingComparison(false);
         }
@@ -89,6 +86,7 @@ export const useAttentionComparison = () => {
         // States
         isComparing,
         isLoadingComparison,
+        comparisonError,
         comparisonData,
         comparisonView,
 

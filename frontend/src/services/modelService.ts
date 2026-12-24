@@ -121,6 +121,9 @@ export const getMaskedPredictions = async (
   }
 };
 
+/** Shown to the user when a request to the backend fails */
+export const LOAD_ERROR = "Couldn't get attention data. The model server may be starting up or offline. Please try again.";
+
 /**
  * Get attention data for a sentence using the specified model
  * Now requires a working backend connection - no fallback to sample data
@@ -131,7 +134,6 @@ export const getAttentionData = async (
   visualizationMethod: 'raw' | 'rollout' | 'flow' = 'raw'
 ): Promise<AttentionData> => {
   try {
-    console.log(`Fetching attention data for: "${text}" with model: ${modelName}, method: ${visualizationMethod}`);
 
     const response = await fetch(`${getEndpointUrl('attention')}`, {
       method: 'POST',
@@ -155,7 +157,6 @@ export const getAttentionData = async (
     }
 
     const data = await response.json();
-    console.log('Successfully received attention data from backend');
 
     // Validate the data structure
     if (!data.attention_data) {
@@ -169,16 +170,6 @@ export const getAttentionData = async (
       throw new Error('Invalid attention data structure received from backend');
     }
 
-    // Log some statistics about the data
-    console.log(`Received attention data for ${attentionData.tokens.length} tokens, ${attentionData.layers.length} layers`);
-    if (attentionData.layers.length > 0) {
-      const firstLayer = attentionData.layers[0];
-      console.log(`First layer has ${firstLayer.heads.length} heads`);
-      if (firstLayer.heads.length > 0) {
-        const firstHead = firstLayer.heads[0];
-        console.log(`First head's attention matrix dimensions: ${firstHead.attention.length}x${firstHead.attention[0]?.length || 0}`);
-      }
-    }
 
     // Add mask predictions placeholder as they're not directly included in backend response
     // This will allow compatibility with the rest of the application that expects maskPredictions
@@ -205,9 +196,6 @@ export const getAttentionComparison = async (
   visualizationMethod: 'raw' | 'rollout' | 'flow' = 'raw'
 ): Promise<{ before_attention: AttentionData, after_attention: AttentionData }> => {
   try {
-    const isRoberta = modelName.includes('roberta');
-    console.log(`Fetching attention comparison for: "${text}" with replacement "${replacementWord}" at index ${maskedIndex} (using ${isRoberta ? 'RoBERTa' : 'BERT'})`);
-    console.log(`Visualization method: ${visualizationMethod}`);
 
     // For RoBERTa, we need to handle token vs word indices differently
     // The backend now handles this internally with robust token-to-word mapping
@@ -237,16 +225,12 @@ export const getAttentionComparison = async (
     }
 
     const data = await response.json();
-    console.log('Successfully received attention comparison data from backend');
 
     // Validate the data structure
     if (!data.before_attention || !data.after_attention) {
       throw new Error('Backend response is missing before_attention or after_attention field');
     }
 
-    // Log the "before" and "after" tokens for debugging
-    console.log(`Before tokens (${data.before_attention.tokens.length}): ${data.before_attention.tokens.map((t: { text: string }) => t.text).join(', ')}`);
-    console.log(`After tokens (${data.after_attention.tokens.length}): ${data.after_attention.tokens.map((t: { text: string }) => t.text).join(', ')}`);
 
     // Add maskPredictions placeholders if not present
     if (!data.before_attention.maskPredictions) {

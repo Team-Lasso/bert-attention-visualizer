@@ -13,11 +13,10 @@ interface WordAttentionBarChartProps {
 
 const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, width, height }) => {
   const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Guard against invalid data
-    if (!svgRef.current || !containerRef.current) return;
+    if (!svgRef.current) return;
     if (!data || !data.targetWords || !data.attentionValues || data.targetWords.length === 0) {
       // If data is empty or invalid, just clear the chart and return
       const svg = d3.select(svgRef.current);
@@ -67,39 +66,26 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
     const validData = validatedData;
 
     const svg = d3.select(svgRef.current);
-    const container = containerRef.current;
     svg.selectAll("*").remove();
 
     // Calculate the base dimensions to use
     const providedWidth = width;
     const providedHeight = height;
 
-    // Determine if we need to resize based on token count
+    // Grow with the number of tokens, but always leave each bar enough room to read
+    const compact = width < 600;
     const tokenCount = validData.targetWords.length;
-    const optimalBarHeight = 38; // INCREASED optimal height for each bar (was 30)
-    const minBarHeight = 22; // INCREASED minimum height for each bar (was 15)
-
-    // Calculate the required height for all bars
-    const requiredHeight = tokenCount * optimalBarHeight + 100; // INCREASED extra spacing (was 80)
-
-    // Determine if we need to expand the size
-    const maxHeight = Math.min(900, window.innerHeight * 0.8); // INCREASED maximum height (was 800)
-    const calculatedHeight = Math.min(maxHeight, Math.max(providedHeight, requiredHeight));
-
-    // Calculate bar height based on available space
-    const availableHeightForBars = calculatedHeight - 100; // INCREASED spacing for margins/headers (was 80)
-    const barHeight = Math.max(minBarHeight, availableHeightForBars / tokenCount);
+    const calculatedHeight = Math.max(
+      Math.min(providedHeight, tokenCount * 38 + 100),
+      tokenCount * 24 + 100
+    );
+    const barHeight = (calculatedHeight - 100) / tokenCount;
 
     // Set dimensions of the chart
     svg.attr("width", providedWidth)
       .attr("height", calculatedHeight);
 
-    // Set container dimensions
-    container.style.width = `${providedWidth}px`;
-    container.style.height = `${calculatedHeight}px`;
-
-    // Adjusted margins for horizontal layout - INCREASE right margin again
-    const margin = { top: 40, right: 180, bottom: 40, left: 100 };
+    const margin = { top: 40, right: 60, bottom: 40, left: compact ? 100 : 130 };
     const innerWidth = providedWidth - margin.left - margin.right;
     const innerHeight = calculatedHeight - margin.top - margin.bottom;
 
@@ -290,49 +276,13 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
         .append("text")
         .attr("class", "bar-label")
         .attr("y", (_, i) => (y(sortedWords[i]) || 0) + y.bandwidth() / 2)
-        .attr("x", d => {
-          const barWidth = Math.max(x(d), MIN_BAR_WIDTH);
-          // FIXED positioning logic to prevent overlap at threshold boundaries
-          // Use a clearer threshold with a buffer zone
-          if (barWidth > 75) {
-            // For definitely long bars, position label well inside but not too close to the edge
-            return Math.min(barWidth - 30, innerWidth - 30);
-          } else if (barWidth < 55) {
-            // For definitely short bars, position label clearly outside
-            return barWidth + 15;
-          } else {
-            // For bars in the "gray zone", position based on exact size
-            // to prevent threshold-related positioning issues
-            return barWidth > 65 ? Math.min(barWidth - 25, innerWidth - 30) : barWidth + 15;
-          }
-        })
+        .attr("x", d => Math.max(x(d), MIN_BAR_WIDTH) + 8) // Always beside the bar, on white
         .attr("dy", "0.35em") // Vertical centering
-        .attr("text-anchor", d => {
-          const barWidth = Math.max(x(d), MIN_BAR_WIDTH);
-          // Match the same thresholds used for x positioning
-          return barWidth > 65 ? "end" : "start";
-        })
         .attr("font-size", `${labelFontSize}px`)
-        .attr("fill", d => {
-          const barWidth = Math.max(x(d), MIN_BAR_WIDTH);
-          // Match the same thresholds used for x positioning
-          return barWidth > 65 ? "white" : "#1e40af";
-        })
-        .attr("paint-order", "stroke") // Add stroke for better text readability
-        .attr("stroke", d => {
-          const barWidth = Math.max(x(d), MIN_BAR_WIDTH);
-          // Match the same thresholds used for x positioning
-          return barWidth > 65 ? "none" : "white";
-        })
-        .attr("stroke-width", "0.7px")
+        .attr("fill", "#1e293b")
         .attr("font-weight", "bold")
         .attr("opacity", 0)
         .text(d => {
-          // For very small bars, use more compact format
-          if (barHeight < 15) {
-            return d >= 0.01 ? `${Math.round(d * 100)}` : `<1`;
-          }
-
           // For normal sized bars, use standard format with % sign
           if (d >= 0.01) {
             return `${(d * 100).toFixed(1)}%`; // ≥ 1%: 1 decimal place
@@ -355,10 +305,10 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
       .attr("x", providedWidth / 2)
       .attr("y", 25) // INCREASED from 20 for better spacing
       .attr("text-anchor", "middle")
-      .attr("font-size", "16px") // INCREASED from 14px for better readability
+      .attr("font-size", compact ? "14px" : "16px")
       .attr("font-weight", "bold")
       .attr("fill", "#1e293b")
-      .text(`Attention from "${validData.sourceWord}" to other subword tokens`);
+      .text(`Attention from "${validData.sourceWord}"${compact ? "" : " to other subword tokens"}`);
 
     // Add X axis label - IMPROVED: Better positioning
     g.append("text")
@@ -369,20 +319,10 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
       .attr("font-size", "13px") // INCREASED from 12px
       .text("Attention Percentage");
 
-    // Add token count indicator when many tokens are present
-    if (tokenCount > 10) {
-      const tokenCountInfo = document.createElement('div');
-      tokenCountInfo.className = 'absolute top-2 right-2 bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-xs';
-      tokenCountInfo.textContent = `${tokenCount} tokens`;
-      container.appendChild(tokenCountInfo);
-    }
-
   }, [data, width, height]);
 
   return (
-    <div ref={containerRef} className="relative">
-      <svg ref={svgRef} className="mx-auto" />
-    </div>
+    <svg ref={svgRef} />
   );
 };
 

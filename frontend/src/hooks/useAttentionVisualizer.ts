@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { SampleData } from "../types";
 import { useModelSelection } from "./useModelSelection";
 import { useDatasetManager } from "./useDatasetManager";
@@ -15,7 +15,7 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
   const datasetManager = useDatasetManager(initialDatasets);
   const {
     currentData,
-    setCurrentModelId,
+    currentModelId: dataModelId, // model that produced the data on screen
     currentSentence,
     visualizationMethod,
     reloadWithVisualizationMethod,
@@ -26,13 +26,23 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
   const modelSelection = useModelSelection();
   const { selectedModelId, handleLoadModel: loadModel } = modelSelection;
 
-  // When model changes, update the current model ID in the dataset manager
-  useEffect(() => {
-    setCurrentModelId(selectedModelId);
-  }, [selectedModelId, setCurrentModelId]);
+  // Load the visualization control hook
+  const visualizationControls = useVisualizationControls(currentData);
+  const { resetViewState, filteredTokens } = visualizationControls;
 
-  // Load the token interaction hook
-  const tokenInteraction = useTokenInteraction(currentData);
+  // Load the attention comparison hook
+  const attentionComparison = useAttentionComparison();
+  const { isComparing, exitComparison, startComparison, comparisonData } = attentionComparison;
+  const comparedBefore = isComparing ? comparisonData.before : null;
+
+  // Load the token interaction hook. The before/after view always shows every token.
+  const visibleTokens = useMemo(
+    () => comparedBefore
+      ? comparedBefore.tokens.map((_, originalIndex) => ({ originalIndex }))
+      : filteredTokens,
+    [comparedBefore, filteredTokens]
+  );
+  const tokenInteraction = useTokenInteraction(currentData, visibleTokens);
   const {
     setCurrentModelId: setInteractionModelId,
     resetTokenInteractions,
@@ -46,22 +56,32 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
     setInteractionModelId(selectedModelId);
   }, [selectedModelId, setInteractionModelId]);
 
-  // Load the visualization control hook
-  const visualizationControls = useVisualizationControls(currentData);
-  const { resetViewState } = visualizationControls;
-
-  // Load the attention comparison hook
-  const attentionComparison = useAttentionComparison();
-  const { isComparing, exitComparison, startComparison } = attentionComparison;
-
   // Handle visualization method change
   const handleVisualizationMethodChange = useCallback(
     (method: VisualizationMethod) => {
       if (method !== visualizationMethod) {
         reloadWithVisualizationMethod(method);
+        // Keep an open before/after comparison on the same method
+        if (isComparing && comparisonData.wordIndex !== null && comparisonData.replacementWord) {
+          startComparison(
+            currentSentence,
+            comparisonData.wordIndex,
+            comparisonData.replacementWord,
+            dataModelId,
+            method
+          );
+        }
       }
     },
-    [visualizationMethod, reloadWithVisualizationMethod]
+    [
+      visualizationMethod,
+      reloadWithVisualizationMethod,
+      isComparing,
+      comparisonData,
+      startComparison,
+      currentSentence,
+      dataModelId
+    ]
   );
 
   // Handle the reset operation after the model is loaded
@@ -74,8 +94,22 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
       if (isComparing) {
         exitComparison();
       }
+      // Analyze the current sentence again so the charts match the new model
+      if (currentSentence) {
+        submitSentence(currentSentence, resetTokenInteractions, selectedModelId, visualizationMethod);
+      }
     });
-  }, [loadModel, resetTokenInteractions, resetViewState, isComparing, exitComparison]);
+  }, [
+    loadModel,
+    resetTokenInteractions,
+    resetViewState,
+    isComparing,
+    exitComparison,
+    submitSentence,
+    currentSentence,
+    selectedModelId,
+    visualizationMethod
+  ]);
 
   // Handle the sentence submission - now passes modelId and visualization method
   const handleSentenceSubmit = useCallback(
@@ -113,9 +147,9 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
         exitComparison();
       }
 
-      maskWord(tokenIndex, selectedModelId, currentSentence);
+      maskWord(tokenIndex, dataModelId, currentSentence);
     },
-    [maskWord, selectedModelId, currentSentence, isComparing, exitComparison]
+    [maskWord, dataModelId, currentSentence, isComparing, exitComparison]
   );
 
   // Handle the view attention comparison operation
@@ -133,7 +167,7 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
       text,
       maskedTokenIndex,
       selectedPrediction,
-      selectedModelId,
+      dataModelId,
       visualizationMethod
     );
   }, [
@@ -141,13 +175,19 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
     selectedPrediction,
     currentSentence,
     startComparison,
-    selectedModelId,
+    dataModelId,
     visualizationMethod
   ]);
 
   // Calculate the attention data of the selected token
   const wordAttentionData = visualizationControls.getWordAttentionData(
     tokenInteraction.selectedTokenIndex
+  );
+
+  // Masking works on positions in the full sentence, even while some tokens are hidden
+  const maskableTokens = useMemo(
+    () => filteredTokens.map(({ text, originalIndex }) => ({ text, index: originalIndex })),
+    [filteredTokens]
   );
 
   // Add state for layer-head summary view
@@ -185,6 +225,8 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
     // combine the functionality and calculation properties
     currentModel: modelSelection.currentModel,
     wordAttentionData,
+    dataModelId,
+    maskableTokens,
     tokensWithIndex: visualizationControls.filteredTokens,
     handleLoadModel,
     handleSentenceSubmit,

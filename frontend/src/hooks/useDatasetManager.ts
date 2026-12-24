@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { SampleData, AttentionData } from "../types";
-import { getAttentionData } from "../services/modelService";
+import { getAttentionData, LOAD_ERROR } from "../services/modelService";
 import { VisualizationMethod } from "../components/visualization/VisualizationMethodSelector";
 
 // Create empty attention data structure for initial state
@@ -22,6 +22,7 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
   const [customDatasetCount, setCustomDatasetCount] = useState(0);
   const [currentModelId, setCurrentModelId] = useState<string>("bert-base-uncased");
   const [currentSentence, setCurrentSentence] = useState<string>("");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [visualizationMethod, setVisualizationMethod] = useState<VisualizationMethod>("raw");
 
   // get the current data
@@ -39,9 +40,7 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
       if (!sentence.trim()) return;
 
       setIsProcessing(true);
-      setCurrentModelId(modelId);
-      setCurrentSentence(sentence);
-      setVisualizationMethod(method);
+      setLoadError(null);
 
       try {
         // Use the API to get real attention data
@@ -63,10 +62,16 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
         setCustomDatasetCount((prev) => prev + 1);
         setSelectedDatasetIndex(datasets.length);
 
+        // Change these only now, so they always describe the data on screen
+        setCurrentModelId(modelId);
+        setCurrentSentence(sentence);
+        setVisualizationMethod(method);
+
         // Call the callback function
         onDatasetAdded();
       } catch (error) {
         console.error("Error processing sentence:", error);
+        setLoadError(LOAD_ERROR);
       } finally {
         setIsProcessing(false);
       }
@@ -80,7 +85,7 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
       if (!currentSentence || isProcessing) return;
 
       setIsProcessing(true);
-      setVisualizationMethod(method);
+      setLoadError(null);
 
       try {
         // Use the API to get attention data with the new method
@@ -97,8 +102,10 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
           }
           return updated;
         });
+        setVisualizationMethod(method);
       } catch (error) {
         console.error("Error reloading with new visualization method:", error);
+        setLoadError(LOAD_ERROR);
       } finally {
         setIsProcessing(false);
       }
@@ -133,6 +140,7 @@ export const useDatasetManager = (initialDatasets: SampleData[]) => {
     currentModelId,
     currentSentence,
     visualizationMethod,
+    loadError,
 
     // operation functions
     handleSentenceSubmit,

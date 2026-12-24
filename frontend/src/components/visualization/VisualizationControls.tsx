@@ -91,6 +91,11 @@ const VisualizationControls: React.FC<VisualizationControlsProps> = ({
   const shouldShowBertControls = isBertFamily;
   const shouldShowRobertaControls = isRobertaFamily;
 
+  // Only count the tokens this model uses
+  const allSpecialTokensHidden = isRobertaFamily
+    ? !tokenVisibility.s_token && !tokenVisibility._s_token
+    : !tokenVisibility.cls && !tokenVisibility.sep;
+
   // Toggle the punctuation controls dropdown
   const togglePunctuationControls = () => {
     setShowPunctuationControls(!showPunctuationControls);
@@ -188,15 +193,13 @@ const VisualizationControls: React.FC<VisualizationControlsProps> = ({
                   {/* Hide All Special Tokens button */}
                   <button
                     onClick={() => onToggleHideSpecialTokens && onToggleHideSpecialTokens()}
-                    className={`flex items-center px-4 py-2 rounded-lg text-xs transition-colors w-full ${(!tokenVisibility.cls && !tokenVisibility.sep &&
-                      !tokenVisibility.s_token && !tokenVisibility._s_token)
+                    className={`flex items-center px-4 py-2 rounded-lg text-xs transition-colors w-full ${allSpecialTokensHidden
                       ? "bg-amber-600 text-white shadow-md"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                       }`}
                   >
                     <EyeOff size={14} className="mr-2" />
-                    {(!tokenVisibility.cls && !tokenVisibility.sep &&
-                      !tokenVisibility.s_token && !tokenVisibility._s_token)
+                    {allSpecialTokensHidden
                       ? "Show All Special Tokens"
                       : "Hide All Special Tokens"}
                   </button>

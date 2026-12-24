@@ -36,7 +36,6 @@ export async function fetchApi<T>(
     options?: RequestInit
 ): Promise<T> {
     const url = getApiUrl(endpoint);
-    console.log('Fetching from:', url); // Add this log for debugging
 
     const response = await fetch(url, {
         ...options,

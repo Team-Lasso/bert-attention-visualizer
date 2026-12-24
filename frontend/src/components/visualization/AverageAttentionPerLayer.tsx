@@ -86,7 +86,7 @@ const AverageAttentionPerLayer: React.FC<AverageAttentionPerLayerProps> = ({
 
     return (
         <div className="bg-white rounded-xl shadow-md p-5 border border-indigo-100">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="text-lg font-semibold text-gray-800 flex items-center">
                     <Layers size={20} className="mr-2 text-indigo-600" />
                     Average Attention Per Layer

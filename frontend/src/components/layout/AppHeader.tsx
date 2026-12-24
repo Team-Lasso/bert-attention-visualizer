@@ -40,13 +40,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     />
                   </svg>
                 </div>
-                <span className="text-base font-medium text-gray-800">
+                <span className="text-sm sm:text-base font-medium leading-tight text-gray-800">
                   BERT Attention Visualizer
                 </span>
               </Link>
 
               {/* Navigation Links */}
-              <nav className="flex items-center gap-6">
+              <nav className="flex items-center gap-4 sm:gap-6">
                 <Link
                   to="/guide"
                   className="flex items-center text-sm text-gray-600 hover:text-indigo-600"
@@ -82,7 +82,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                       clipRule="evenodd"
                     />
                   </svg>
-                  Compare Models
+                  Compare<span className="hidden sm:inline">&nbsp;Models</span>
                 </Link>
               </nav>
             </div>
@@ -92,10 +92,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
       {/* Content area with model selector */}
       <div className="bg-gradient-to-br from-indigo-50 to-blue-50 py-6">
-        <div className="max-w-6xl mx-auto px-4 flex flex-wrap justify-between items-start">
+        <div className="max-w-6xl mx-auto px-4 flex flex-wrap justify-between items-center gap-3">
           {/* Model selector */}
           <div className="flex items-center">
-            <div className="bg-white rounded-lg shadow-sm py-2 px-4 flex items-center">
+            <div className="bg-white rounded-lg shadow-sm py-2 px-4 flex flex-wrap items-center gap-y-2">
               <div className="text-gray-700 mr-2">Current Model:</div>
               <div className="font-medium text-gray-900 mr-3">
                 {currentModelName}
@@ -134,7 +134,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {/* Description - only visible on home page */}
           {isHomePage && (
-            <div className="text-gray-600 mt-2 sm:mt-0 text-right">
+            <div className="text-sm sm:text-base text-gray-600">
               Explore transformer attention patterns and masked word predictions
             </div>
           )}

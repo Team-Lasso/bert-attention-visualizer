@@ -1,6 +1,7 @@
 import React from "react";
 import { WordPrediction } from "../../types";
 import { Split, ArrowRight } from "lucide-react";
+import ErrorMessage from "../ErrorMessage";
 
 interface PredictionsSectionProps {
   maskedTokenIndex: number | null;
@@ -31,7 +32,7 @@ const PredictionsSection: React.FC<PredictionsSectionProps> = ({
 
       {!hasUserInput ? (
         <div className="text-center p-8 bg-gray-50 rounded-lg flex-grow flex items-center justify-center">
-          <p className="text-gray-500">input a sentence on the left panel</p>
+          <p className="text-gray-500">Enter a sentence first</p>
         </div>
       ) : maskedTokenIndex !== null ? (
         <div className="flex flex-col space-y-4 flex-grow">
@@ -39,7 +40,9 @@ const PredictionsSection: React.FC<PredictionsSectionProps> = ({
             <p className="text-gray-700 mb-2 font-medium">
               Prediction Results:
             </p>
-            {maskPredictions ? (
+            {maskPredictions?.length === 0 ? (
+              <ErrorMessage message="Couldn't get predictions. Select the word twice to try again." />
+            ) : maskPredictions ? (
               <div className="grid grid-cols-1 gap-2">
                 {/* only show the first 5 predictions */}
                 {maskPredictions.slice(0, 5).map((prediction, idx) => (
@@ -61,7 +64,7 @@ const PredictionsSection: React.FC<PredictionsSectionProps> = ({
                       {prediction.word}
                     </span>
                     <div className="flex items-center">
-                      <div className="w-32 h-4 bg-gray-200 rounded-full overflow-hidden mr-2">
+                      <div className="w-24 lg:w-32 h-4 bg-gray-200 rounded-full overflow-hidden mr-2">
                         <div
                           className={`h-full ${selectedPrediction === prediction.word
                             ? "bg-indigo-700"
@@ -70,7 +73,7 @@ const PredictionsSection: React.FC<PredictionsSectionProps> = ({
                           style={{ width: `${prediction.score * 100}%` }}
                         ></div>
                       </div>
-                      <span className="text-sm text-gray-600">
+                      <span className="w-12 text-right text-sm text-gray-600">
                         {(prediction.score * 100).toFixed(1)}%
                       </span>
                     </div>
@@ -106,7 +109,7 @@ const PredictionsSection: React.FC<PredictionsSectionProps> = ({
         </div>
       ) : (
         <div className="text-center p-8 bg-gray-50 rounded-lg flex-grow flex items-center justify-center">
-          <p className="text-gray-500">select a word to mask</p>
+          <p className="text-gray-500">Select a word to mask</p>
         </div>
       )}
     </div>

@@ -142,6 +142,7 @@ export const useVisualizationControls = (currentData: AttentionData) => {
     }
 
     return currentData.tokens
+      .map((token, originalIndex) => ({ ...token, originalIndex }))
       .filter((token) => {
         const text = token.text;
         
@@ -171,198 +172,45 @@ export const useVisualizationControls = (currentData: AttentionData) => {
       })
       .map((token, index) => ({
         ...token,
-        index, // reassign indices after filtering
-        originalIndex: index // keep original index for reference
+        index, // position among the visible tokens; originalIndex is the position in the full sentence
       }));
   }, [currentData?.tokens, tokenVisibility]);
 
   // Get filtered attention matrix based on filtered tokens
   const filteredAttentionData = useMemo(() => {
-    if ((!hideSpecialTokens) || !attentionDataForCurrentView || !currentData?.tokens) {
+    if (!currentData?.tokens || filteredTokens.length === currentData.tokens.length) {
       return attentionDataForCurrentView;
     }
 
-    // Get indices of tokens to keep based on visibility settings
-    const keepIndices = currentData.tokens.map((token, i) => {
-      const text = token.text;
-      
-      // Check special tokens against visibility settings
-      if ((text === "[CLS]") && !tokenVisibility.cls) return -1;
-      if ((text === "[SEP]") && !tokenVisibility.sep) return -1;
-      if ((text === "<s>") && !tokenVisibility.s_token) return -1;
-      if ((text === "</s>") && !tokenVisibility._s_token) return -1;
-      if ((text === "[PAD]" || text === "<pad>") && !tokenVisibility.pad) return -1;
-      
-      // Check punctuation against visibility settings
-      // Only filter standalone punctuation tokens
-      if (text === "." && !tokenVisibility.period) return -1;
-      if (text === "," && !tokenVisibility.comma) return -1;
-      if (text === "!" && !tokenVisibility.exclamation) return -1;
-      if (text === "?" && !tokenVisibility.question) return -1;
-      if (text === ";" && !tokenVisibility.semicolon) return -1;
-      if (text === ":" && !tokenVisibility.colon) return -1;
-      if (text === "'" && !tokenVisibility.apostrophe) return -1;
-      if ((text === "\"" || text === "\"") && !tokenVisibility.quote) return -1;
-      if ((text === "(" || text === ")") && !tokenVisibility.parentheses) return -1;
-      if (text === "—" && !tokenVisibility.dash) return -1;
-      if (text === "-" && !tokenVisibility.hyphen) return -1;
-      if (text === "..." && !tokenVisibility.ellipsis) return -1;
-      
-      return i;
-    }).filter(i => i !== -1);
-
-    // Create a mapping from original indices to new indices
-    const indexMap = new Map();
-    keepIndices.forEach((originalIdx, newIdx) => {
-      indexMap.set(originalIdx, newIdx);
-    });
-
-    // Filter the attention matrix
-    const filteredAttention: number[][] = [];
-    keepIndices.forEach(srcIdx => {
-      const srcRow = attentionDataForCurrentView.attention[srcIdx];
-      if (!srcRow) return;
-
-      const filteredRow: number[] = [];
-      keepIndices.forEach(tgtIdx => {
-        filteredRow.push(srcRow[tgtIdx] || 0);
-      });
-
-      filteredAttention.push(filteredRow);
-    });
-
+    const keepIndices = filteredTokens.map(token => token.originalIndex);
     return {
       ...attentionDataForCurrentView,
-      attention: filteredAttention
+      attention: keepIndices
+        .filter(source => attentionDataForCurrentView.attention[source])
+        .map(source => keepIndices.map(target => attentionDataForCurrentView.attention[source][target] || 0))
     };
-  }, [hideSpecialTokens, attentionDataForCurrentView, currentData?.tokens, tokenVisibility]);
+  }, [attentionDataForCurrentView, currentData?.tokens, filteredTokens]);
 
-  // calculate the attention data of the selected token
+  // calculate the attention data of the selected token (index among the visible tokens)
   const getWordAttentionData = useCallback(
     (selectedTokenIndex: number | null): WordAttentionData => {
-      // If any required data is missing, return empty data
-      if (
-        selectedTokenIndex === null ||
-        !currentData ||
-        !attentionDataForCurrentView ||
-        !currentData.tokens ||
-        !attentionDataForCurrentView.attention
-      ) {
-        return {
-          sourceWord: "",
-          targetWords: [],
-          attentionValues: [],
-        };
+      const values = selectedTokenIndex === null
+        ? undefined
+        : filteredAttentionData.attention[selectedTokenIndex];
+      if (selectedTokenIndex === null || !values || !filteredTokens[selectedTokenIndex]) {
+        return { sourceWord: "", targetWords: [], attentionValues: [] };
       }
 
-      // Handle the case when we're hiding special tokens
-      if (hideSpecialTokens) {
-        // Find the actual token we're working with from the filtered tokens
-        const filteredTokenIdx = filteredTokens.findIndex(token => token.index === selectedTokenIndex);
-
-        // If we can't find the selected token in the filtered list, return empty data
-        if (filteredTokenIdx === -1) {
-          return {
-            sourceWord: "",
-            targetWords: [],
-            attentionValues: [],
-          };
-        }
-
-        // Get the raw attention row for this token from the filtered attention data
-        const rawAttentionValues = filteredAttentionData.attention[filteredTokenIdx];
-        if (!rawAttentionValues) {
-          return {
-            sourceWord: "",
-            targetWords: [],
-            attentionValues: [],
-          };
-        }
-
-        // Use the filtered tokens for target tokens
-        const targetTokens = filteredTokens;
-
-        // Create data array for filtering and normalization
-        const attentionData = targetTokens.map((token, idx) => ({
-          value: rawAttentionValues[idx] || 0,
-          token: token.text,
-          index: token.index
-        }));
-
-        // Calculate sum for normalization
-        const attentionSum = attentionData.reduce((sum, item) => sum + item.value, 0);
-
-        // Normalize values
-        const normalizedData = attentionData.map(item => ({
-          ...item,
-          value: attentionSum > 0 ? item.value / attentionSum : 0
-        }));
-
-        // Get source word
-        const sourceWord = filteredTokens[filteredTokenIdx]?.text || "Unknown";
-
-        return {
-          sourceWord,
-          targetWords: normalizedData.map(item => item.token),
-          attentionValues: normalizedData.map(item => item.value),
-        };
-      }
-      // Handle the regular case (no filtering)
-      else {
-        // Get the raw attention values for the selected token
-        const rawAttentionValues = attentionDataForCurrentView.attention[selectedTokenIndex];
-        if (!rawAttentionValues) {
-          return {
-            sourceWord: "",
-            targetWords: [],
-            attentionValues: [],
-          };
-        }
-
-        const tokenCount = currentData.tokens.length;
-
-        // Make sure we only process indices that have corresponding tokens
-        // Some models might have attention matrices with different dimensions than the token count
-        const validIndices = rawAttentionValues
-          .map((_, index) => index)
-          .filter(index => index < tokenCount);
-
-        // Create data array with indices for filtering and normalization (only for valid indices)
-        const attentionData = validIndices.map(index => ({
-          value: rawAttentionValues[index],
-          token: currentData.tokens[index].text,
-          index
-        }));
-
-        // Calculate the sum of attention values for normalization
-        // This ensures the values will properly add up to 100%
-        const attentionSum = attentionData.reduce((sum, item) => sum + item.value, 0);
-
-        // Normalize attention values relative to the sum
-        const normalizedData = attentionData.map(item => ({
-          ...item,
-          value: attentionSum > 0 ? item.value / attentionSum : 0
-        }));
-
-        // Get the source word safely
-        const sourceWord = selectedTokenIndex < tokenCount
-          ? currentData.tokens[selectedTokenIndex].text
-          : "Unknown";
-
-        return {
-          sourceWord,
-          targetWords: normalizedData.map(item => item.token),
-          attentionValues: normalizedData.map(item => item.value),
-        };
-      }
+      // Rescale so the visible tokens add up to 100%
+      const row = filteredTokens.map((_, index) => values[index] || 0);
+      const sum = row.reduce((total, value) => total + value, 0);
+      return {
+        sourceWord: filteredTokens[selectedTokenIndex].text,
+        targetWords: filteredTokens.map(token => token.text),
+        attentionValues: row.map(value => (sum > 0 ? value / sum : 0)),
+      };
     },
-    [
-      currentData,
-      attentionDataForCurrentView,
-      hideSpecialTokens,
-      filteredTokens,
-      filteredAttentionData
-    ]
+    [filteredTokens, filteredAttentionData]
   );
 
   // Reset view state function
@@ -414,15 +262,8 @@ export const useVisualizationControls = (currentData: AttentionData) => {
     toggleTokenVisibility,
     toggleHideSpecialTokens: () => {
       // For backward compatibility, toggle all token types at once
-      const allHidden = !tokenVisibility.cls && !tokenVisibility.sep && 
-                        !tokenVisibility.s_token && !tokenVisibility._s_token && 
-                        !tokenVisibility.period && !tokenVisibility.pad &&
-                        !tokenVisibility.comma && !tokenVisibility.exclamation &&
-                        !tokenVisibility.question && !tokenVisibility.semicolon &&
-                        !tokenVisibility.colon && !tokenVisibility.apostrophe &&
-                        !tokenVisibility.quote && !tokenVisibility.parentheses &&
-                        !tokenVisibility.dash && !tokenVisibility.hyphen &&
-                        !tokenVisibility.ellipsis;
+      const allHidden = (!tokenVisibility.cls && !tokenVisibility.sep) ||
+                        (!tokenVisibility.s_token && !tokenVisibility._s_token);
       
       setTokenVisibility({
         cls: allHidden,
