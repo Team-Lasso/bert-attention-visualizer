@@ -5,7 +5,6 @@ import { useDatasetManager } from "./useDatasetManager";
 import { useTokenInteraction } from "./useTokenInteraction";
 import { useVisualizationControls } from "./useVisualizationControls";
 import { useAttentionComparison } from "./useAttentionComparison";
-import { tokenizeText } from "../services/modelService";
 import { VisualizationMethod } from "../components/visualization/VisualizationMethodSelector";
 
 /**
@@ -16,36 +15,44 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
   const datasetManager = useDatasetManager(initialDatasets);
   const {
     currentData,
-    hasUserInput,
-    currentModelId,
     setCurrentModelId,
     currentSentence,
     visualizationMethod,
-    setVisualizationMethod,
-    reloadWithVisualizationMethod
+    reloadWithVisualizationMethod,
+    handleSentenceSubmit: submitSentence
   } = datasetManager;
 
   // Load the model selection hook
   const modelSelection = useModelSelection();
+  const { selectedModelId, handleLoadModel: loadModel } = modelSelection;
 
   // When model changes, update the current model ID in the dataset manager
   useEffect(() => {
-    setCurrentModelId(modelSelection.selectedModelId);
-  }, [modelSelection.selectedModelId, setCurrentModelId]);
+    setCurrentModelId(selectedModelId);
+  }, [selectedModelId, setCurrentModelId]);
 
   // Load the token interaction hook
   const tokenInteraction = useTokenInteraction(currentData);
+  const {
+    setCurrentModelId: setInteractionModelId,
+    resetTokenInteractions,
+    handleMaskWord: maskWord,
+    maskedTokenIndex,
+    selectedPrediction
+  } = tokenInteraction;
 
   // When model changes, update the token interaction hook's model ID
   useEffect(() => {
-    tokenInteraction.setCurrentModelId(modelSelection.selectedModelId);
-  }, [modelSelection.selectedModelId, tokenInteraction.setCurrentModelId]);
+    setInteractionModelId(selectedModelId);
+  }, [selectedModelId, setInteractionModelId]);
 
   // Load the visualization control hook
   const visualizationControls = useVisualizationControls(currentData);
+  const { resetViewState } = visualizationControls;
 
   // Load the attention comparison hook
   const attentionComparison = useAttentionComparison();
+  const { isComparing, exitComparison, startComparison } = attentionComparison;
 
   // Handle visualization method change
   const handleVisualizationMethodChange = useCallback(
@@ -59,21 +66,16 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
 
   // Handle the reset operation after the model is loaded
   const handleLoadModel = useCallback(() => {
-    modelSelection.handleLoadModel(() => {
+    loadModel(() => {
       // Reset the token interaction and visualization control state
-      tokenInteraction.resetTokenInteractions();
-      visualizationControls.resetViewState();
+      resetTokenInteractions();
+      resetViewState();
       // Also exit comparison mode if active
-      if (attentionComparison.isComparing) {
-        attentionComparison.exitComparison();
+      if (isComparing) {
+        exitComparison();
       }
     });
-  }, [
-    modelSelection.handleLoadModel,
-    tokenInteraction.resetTokenInteractions,
-    visualizationControls.resetViewState,
-    attentionComparison
-  ]);
+  }, [loadModel, resetTokenInteractions, resetViewState, isComparing, exitComparison]);
 
   // Handle the sentence submission - now passes modelId and visualization method
   const handleSentenceSubmit = useCallback(
@@ -81,23 +83,24 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
       if (!sentence.trim()) return;
 
       // Exit comparison mode if active
-      if (attentionComparison.isComparing) {
-        attentionComparison.exitComparison();
+      if (isComparing) {
+        exitComparison();
       }
 
       // Use the currently selected model for processing
-      datasetManager.handleSentenceSubmit(
+      submitSentence(
         sentence,
-        () => tokenInteraction.resetTokenInteractions(),
-        modelSelection.selectedModelId,
+        () => resetTokenInteractions(),
+        selectedModelId,
         visualizationMethod
       );
     },
     [
-      datasetManager.handleSentenceSubmit,
-      tokenInteraction.resetTokenInteractions,
-      modelSelection.selectedModelId,
-      attentionComparison,
+      submitSentence,
+      resetTokenInteractions,
+      selectedModelId,
+      isComparing,
+      exitComparison,
       visualizationMethod
     ]
   );
@@ -106,39 +109,39 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
   const handleMaskWord = useCallback(
     (tokenIndex: number) => {
       // Exit comparison mode if active
-      if (attentionComparison.isComparing) {
-        attentionComparison.exitComparison();
+      if (isComparing) {
+        exitComparison();
       }
 
-      tokenInteraction.handleMaskWord(tokenIndex, modelSelection.selectedModelId);
+      maskWord(tokenIndex, selectedModelId, currentSentence);
     },
-    [tokenInteraction.handleMaskWord, modelSelection.selectedModelId, attentionComparison]
+    [maskWord, selectedModelId, currentSentence, isComparing, exitComparison]
   );
 
   // Handle the view attention comparison operation
   const handleViewAttentionComparison = useCallback(() => {
-    if (!tokenInteraction.maskedTokenIndex || !tokenInteraction.selectedPrediction) {
+    if (!maskedTokenIndex || !selectedPrediction) {
       return;
     }
 
     // Get the original text being analyzed
-    const text = datasetManager.currentSentence || '';
+    const text = currentSentence || '';
     if (!text) return;
 
     // Start the comparison with the selected prediction
-    attentionComparison.startComparison(
+    startComparison(
       text,
-      tokenInteraction.maskedTokenIndex,
-      tokenInteraction.selectedPrediction,
-      modelSelection.selectedModelId,
+      maskedTokenIndex,
+      selectedPrediction,
+      selectedModelId,
       visualizationMethod
     );
   }, [
-    tokenInteraction.maskedTokenIndex,
-    tokenInteraction.selectedPrediction,
-    datasetManager.currentSentence,
-    attentionComparison.startComparison,
-    modelSelection.selectedModelId,
+    maskedTokenIndex,
+    selectedPrediction,
+    currentSentence,
+    startComparison,
+    selectedModelId,
     visualizationMethod
   ]);
 
@@ -146,12 +149,6 @@ const useAttentionVisualizer = (initialDatasets: SampleData[]) => {
   const wordAttentionData = visualizationControls.getWordAttentionData(
     tokenInteraction.selectedTokenIndex
   );
-
-  // Generate the tokens array for visualization
-  const tokensWithIndex = currentData?.tokens.map((token, index) => ({
-    ...token,
-    index,
-  })) || [];
 
   // Add state for layer-head summary view
   const [showLayerHeadSummary, setShowLayerHeadSummary] = useState(false);

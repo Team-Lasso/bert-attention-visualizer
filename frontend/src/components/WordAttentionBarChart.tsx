@@ -26,7 +26,7 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
     }
 
     // Additional validation - remove undefined tokens and normalize remaining values
-    const validatedData = {
+    const validatedData: WordAttentionData = {
       ...data,
       sourceWord: data.sourceWord || '[UNKNOWN]',
       // Filter out any undefined or null tokens along with their attention values
@@ -132,11 +132,6 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
       '#3498db', '#e74c3c', '#2ecc71', '#9b59b6', '#1abc9c', '#f39c12', '#34495e', '#7f8c8d', '#8e44ad',
       '#16a085', '#d35400', '#27ae60', '#8e44ad', '#2c3e50', '#e67e22', '#2980b9', '#c0392b', '#229954'
     ];
-
-    // MODIFIED: Check if we need to handle stacked data
-    // We'll detect if we have multiple values per token by checking if there are duplicate tokens
-    const uniqueTokens = new Set(validData.targetWords);
-    const hasStackedData = uniqueTokens.size < validData.targetWords.length;
 
     // Instead of using stacked bars for duplicate tokens, we'll make each token unique
     // by adding its position index when needed
@@ -353,193 +348,6 @@ const WordAttentionBarChart: React.FC<WordAttentionBarChartProps> = ({ data, wid
         .delay(750)
         .duration(300)
         .attr("opacity", 1);
-    }
-
-    // Original renderStackedBarChart function can stay but won't be used
-    function renderStackedBarChart() {
-      // Process data to create stacked format
-      // Group by token name first
-      const tokenGroups = new Map<string, { word: string, values: number[], originalIndices: number[] }>();
-
-      validData.targetWords.forEach((word, index) => {
-        // Ensure word is never undefined
-        const safeWord = word || '[UNKNOWN]';
-
-        if (!tokenGroups.has(safeWord)) {
-          tokenGroups.set(safeWord, {
-            word: safeWord,
-            values: [],
-            originalIndices: []
-          });
-        }
-        const group = tokenGroups.get(safeWord)!;
-        group.values.push(validData.attentionValues[index]);
-        group.originalIndices.push(index);
-      });
-
-      // Convert to array and sort by total value
-      const groupedData = Array.from(tokenGroups.values())
-        .map(group => ({
-          word: group.word,
-          values: group.values,
-          originalIndices: group.originalIndices,
-          total: group.values.reduce((a, b) => a + b, 0)
-        }))
-        .sort((a, b) => b.total - a.total);
-
-      // Extract the unique tokens in order
-      const uniqueTokens = groupedData.map(d => d.word);
-
-      // For horizontal bars, y is the category (token) and x is the value (attention)
-      const y = d3.scaleBand()
-        .domain(uniqueTokens)
-        .range([0, innerHeight])
-        .padding(0.4); // INCREASED padding for better spacing between bars (was 0.3)
-
-      // X scale for values (horizontal bars)
-      const maxTotalValue = d3.max(groupedData, d => d.total) || 1;
-      const x = d3.scaleLinear()
-        .domain([0, maxTotalValue])
-        .nice()
-        .range([0, innerWidth]);
-
-      // Calculate font size based on bar height
-      const fontSize = Math.max(9, Math.min(12, barHeight * 0.4)); // INCREASED font size
-
-      // Handle label truncation for very long words
-      const truncateLabel = (text: string | null | undefined, maxLength: number): string => {
-        if (text === null || text === undefined) return '';
-        const str = String(text);
-        if (str.length <= maxLength) return str;
-        return str.slice(0, maxLength - 3) + '...';
-      };
-
-      // Max label length - dynamically adjust based on chart width
-      const maxLabelLength = Math.max(12, Math.floor(margin.left / 7)); // INCREASED from 10/8
-
-      // Add Y axis (categories/tokens)
-      g.append("g")
-        .call(d3.axisLeft(y)
-          .tickFormat(d => truncateLabel(d as string, maxLabelLength)))
-        .call(g => g.select(".domain").attr("stroke", "#cbd5e1"))
-        .call(g => g.selectAll(".tick line").attr("stroke", "#e2e8f0"))
-        .call(g => g.selectAll(".tick text")
-          .attr("font-size", `${fontSize}px`)
-          .style("fill", "#475569"));
-
-      // Add X axis (values)
-      g.append("g")
-        .attr("transform", `translate(0,${innerHeight})`)
-        .call(d3.axisBottom(x)
-          .tickFormat(d => `${(d as number * 100).toFixed(d as number >= 0.01 ? 0 : 1)}%`)
-          .ticks(5))
-        .call(g => g.select(".domain").attr("stroke", "#cbd5e1"))
-        .call(g => g.selectAll(".tick line").attr("stroke", "#e2e8f0"));
-
-      // Add vertical grid lines
-      g.append("g")
-        .attr("class", "grid")
-        .call(d3.axisBottom(x)
-          .tickSize(innerHeight)
-          .tickFormat(() => "")
-          .ticks(5)
-        )
-        .call(g => g.selectAll(".tick line")
-          .attr("stroke", "#e2e8f0")
-          .attr("stroke-dasharray", "2,2")
-        )
-        .call(g => g.select(".domain").remove())
-        .attr("transform", "translate(0,0)");
-
-      // Calculate a minimum visible bar width
-      const MIN_BAR_WIDTH = 3;
-
-      // Draw stacked bars for each token group
-      groupedData.forEach(group => {
-        const tokenY = y(group.word) || 0;
-        let xOffset = 0; // Keep track of where the next segment starts
-
-        // Draw each segment of the stacked bar
-        group.values.forEach((value, i) => {
-          const segmentWidth = Math.max(x(value), MIN_BAR_WIDTH);
-          const segmentColor = colorPalette[group.originalIndices[i] % colorPalette.length];
-
-          // Draw segment
-          const segment = g.append("rect")
-            .attr("class", "bar-segment")
-            .attr("y", tokenY)
-            .attr("height", y.bandwidth())
-            .attr("x", xOffset)
-            .attr("width", 0) // Start at 0 for animation
-            .attr("fill", segmentColor)
-            .attr("rx", 2)
-            .attr("ry", 2);
-
-          // Add thin white separator between segments
-          if (i > 0) {
-            g.append("rect")
-              .attr("class", "segment-separator")
-              .attr("y", tokenY)
-              .attr("height", y.bandwidth())
-              .attr("x", xOffset - 1)
-              .attr("width", 2)
-              .attr("fill", "white")
-              .attr("opacity", 0.9);
-          }
-
-          // Animate width
-          segment.transition()
-            .duration(750)
-            .attr("width", segmentWidth);
-
-          // Add percentage label for each segment if large enough
-          // IMPROVED: More selective about which segments get labels to prevent overlap
-          if ((value > 0.01 && segmentWidth > 40) || (value > 0.001 && segmentWidth > 50)) {
-            const percentageText = value >= 0.1
-              ? `${(value * 100).toFixed(1)}%` // ≥ 10%: 1 decimal
-              : value >= 0.01
-                ? `${(value * 100).toFixed(1)}%` // 1-9.9%: 1 decimal
-                : `${(value * 100).toFixed(2)}%`; // < 1%: 2 decimals
-
-            const labelFontSize = Math.max(9, Math.min(11, barHeight * 0.4)); // INCREASED font size
-
-            const label = g.append("text")
-              .attr("class", "segment-label")
-              .attr("y", tokenY + y.bandwidth() / 2)
-              .attr("x", xOffset + segmentWidth / 2)
-              .attr("text-anchor", "middle")
-              .attr("dy", "0.35em")
-              .attr("font-size", `${labelFontSize}px`) // Use improved font size
-              .attr("fill", getContrastTextColor(segmentColor))
-              .attr("font-weight", "bold")
-              .attr("opacity", 0)
-              .text(percentageText);
-
-            // Animate label
-            label.transition()
-              .delay(750)
-              .duration(300)
-              .attr("opacity", 1);
-          }
-
-          // Update x offset for next segment
-          xOffset += segmentWidth;
-        });
-      });
-    }
-
-    // Helper function to determine text color for optimal contrast
-    function getContrastTextColor(hexColor: string): string {
-      // Simple implementation - convert to RGB and check luminance
-      const r = parseInt(hexColor.substring(1, 3), 16);
-      const g = parseInt(hexColor.substring(3, 5), 16);
-      const b = parseInt(hexColor.substring(5, 7), 16);
-
-      // Calculate luminance - simplified formula
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-      // Use white text for dark backgrounds, black text for light backgrounds
-      return luminance > 0.5 ? '#000000' : '#ffffff';
     }
 
     // Add title - IMPROVED: Increased spacing from top

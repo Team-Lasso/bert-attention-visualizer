@@ -288,6 +288,7 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
             .attr("font-size", `${dynamicFontSize}px`)
             .attr("font-weight", "bold")
             .attr("fill", textColor)
+            .style("pointer-events", "none") // Let clicks reach the cell underneath
             .attr("paint-order", "stroke") // Make the stroke appear behind the text
             .attr("opacity", 0); // Start invisible
 
@@ -335,14 +336,14 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       .enter()
       .append("text")
       .attr("class", "x-label")
-      .attr("x", (d, i) => i * cellSize + cellSize / 2)
+      .attr("x", (_, i) => i * cellSize + cellSize / 2)
       .attr("y", -15) // Moved further up
       .attr("text-anchor", "middle") // Back to middle anchor
       .attr("dominant-baseline", "central") // Added for vertical centering
       .attr("font-size", `${labelFontSize}px`)
-      .attr("fill", (d, i) => i === selectedTokenIndex ? "#3b82f6" : "#475569")
-      .attr("font-weight", (d, i) => i === selectedTokenIndex ? "bold" : "normal")
-      .attr("transform", (d, i) => `rotate(-45, ${i * cellSize + cellSize / 2}, -15)`) // Adjusted rotation
+      .attr("fill", (_, i) => i === selectedTokenIndex ? "#3b82f6" : "#475569")
+      .attr("font-weight", (_, i) => i === selectedTokenIndex ? "bold" : "normal")
+      .attr("transform", (_, i) => `rotate(-45, ${i * cellSize + cellSize / 2}, -15)`) // Adjusted rotation
       .text(d => d.text)
       .style("cursor", "pointer");
 
@@ -383,13 +384,13 @@ const AttentionMatrix: React.FC<AttentionMatrixProps> = ({
       .append("text")
       .attr("class", "y-label")
       .attr("x", -10) // Adjusted position
-      .attr("y", (d, i) => i * cellSize + cellSize / 2)
+      .attr("y", (_, i) => i * cellSize + cellSize / 2)
       .attr("text-anchor", "end")
       .attr("dominant-baseline", "middle")
       .attr("font-size", `${labelFontSize}px`)
-      .attr("fill", (d, i) => i === selectedTokenIndex ? "#3b82f6" : "#475569")
-      .attr("font-weight", (d, i) => i === selectedTokenIndex ? "bold" : "normal")
-      .attr("transform", (d, i) => `rotate(0, -10, ${i * cellSize + cellSize / 2})`) // Removed rotation for y-axis
+      .attr("fill", (_, i) => i === selectedTokenIndex ? "#3b82f6" : "#475569")
+      .attr("font-weight", (_, i) => i === selectedTokenIndex ? "bold" : "normal")
+      .attr("transform", (_, i) => `rotate(0, -10, ${i * cellSize + cellSize / 2})`) // Removed rotation for y-axis
       .text(d => d.text)
       .style("cursor", "pointer");
 

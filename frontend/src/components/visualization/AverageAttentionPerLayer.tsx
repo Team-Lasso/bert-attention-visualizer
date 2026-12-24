@@ -13,14 +13,14 @@ interface AverageAttentionPerLayerProps {
 /**
  * Calculates the average attention values for each layer across all heads
  */
-const calculateAverageAttentionPerLayer = (attentionData: AttentionData): number[][][] => {
+const calculateAverageAttentionPerLayer = (attentionData: AttentionData): number[][][][] => {
     if (!attentionData?.layers?.length) return [];
 
     const layerCount = attentionData.layers.length;
     const tokenCount = attentionData.tokens.length;
 
-    // Initialize empty array for each layer
-    const averageAttention: number[][][] = Array(layerCount)
+    // Indexed as [layer][0][source token][target token]
+    const averageAttention: number[][][][] = Array(layerCount)
         .fill(null)
         .map(() => Array(1).fill(null).map(() =>
             Array(tokenCount).fill(null).map(() => Array(tokenCount).fill(0))

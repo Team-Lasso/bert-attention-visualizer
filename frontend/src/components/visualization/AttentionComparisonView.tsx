@@ -14,7 +14,6 @@ interface AttentionComparisonViewProps {
     selectedTokenIndex: number | null;
     activeView: "matrix" | "parallel";
     replacementWord: string | null;
-    wordIndex: number | null;
     onExitComparison: () => void;
     visualizationMethod?: VisualizationMethod;
 }
@@ -27,7 +26,6 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
     selectedTokenIndex,
     activeView,
     replacementWord,
-    wordIndex,
     onExitComparison,
     visualizationMethod = "raw"
 }) => {
@@ -51,15 +49,15 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
     const afterHeadData = afterLayerData?.heads?.[selectedHead];
 
     // Process tokens to add index property
-    const beforeTokensWithIndex = beforeData?.tokens?.map((token, index) => ({
+    const beforeTokensWithIndex = useMemo(() => beforeData?.tokens?.map((token, index) => ({
         ...token,
         index,
-    })) || [];
+    })) || [], [beforeData]);
 
-    const afterTokensWithIndex = afterData?.tokens?.map((token, index) => ({
+    const afterTokensWithIndex = useMemo(() => afterData?.tokens?.map((token, index) => ({
         ...token,
         index,
-    })) || [];
+    })) || [], [afterData]);
 
     // Extract complete sentences from tokens
     const getFullSentence = (tokens: Array<{ text: string }>) => {
@@ -93,12 +91,6 @@ const AttentionComparisonView: React.FC<AttentionComparisonViewProps> = ({
 
     const originalSentence = useMemo(() => getFullSentence(beforeData?.tokens || []), [beforeData]);
     const replacedSentence = useMemo(() => getFullSentence(afterData?.tokens || []), [afterData]);
-
-    // Find the original word that was replaced
-    const originalWords = originalSentence.split(' ');
-    const originalWord = wordIndex !== null && wordIndex < originalWords.length
-        ? originalWords[wordIndex]
-        : "";
 
     // Create word attention data for bar charts when a token is selected
     const beforeWordAttentionData: WordAttentionData | null = useMemo(() => {

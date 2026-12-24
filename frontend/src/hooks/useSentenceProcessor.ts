@@ -1,5 +1,20 @@
 import { useState, useCallback } from 'react';
-import { Word, SentenceArray, MaskedSentence } from '../newTypes';
+
+interface Word {
+  text: string;
+  index: number;
+}
+
+interface SentenceArray {
+  words: Word[];
+}
+
+interface MaskedSentence {
+  originalSentence: string;
+  words: Word[];
+  maskedWordIndex: number;
+  maskedSentence: string;
+}
 
 //这是我们在laptop创建的文件：需要修改
 export const useSentenceProcessor = () => {

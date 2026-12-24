@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Grid, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import * as d3 from 'd3';
 import { AttentionData, Token } from '../../types';
 
@@ -101,7 +101,6 @@ const MiniAttentionMatrix: React.FC<MiniAttentionMatrixProps> = ({
     useEffect(() => {
         if (!svgRef.current || !containerRef.current) return;
 
-        const container = containerRef.current;
         const svg = d3.select(svgRef.current);
         svg.selectAll("*").remove();
 

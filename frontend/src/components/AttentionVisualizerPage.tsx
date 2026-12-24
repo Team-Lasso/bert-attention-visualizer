@@ -193,7 +193,6 @@ const AttentionVisualizerPage: React.FC<AttentionVisualizerPageProps> = ({
                 selectedTokenIndex={selectedTokenIndex}
                 activeView={comparisonView}
                 replacementWord={comparisonData.replacementWord}
-                wordIndex={comparisonData.wordIndex}
                 onExitComparison={exitComparison}
                 visualizationMethod={comparisonData.visualizationMethod}
               />

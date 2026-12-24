@@ -50,22 +50,22 @@ const AboutPage: React.FC = () => {
                         <div className="bg-gray-50 p-4 rounded-lg">
                             <h3 className="font-medium text-gray-800 mb-2">BERT Base Uncased</h3>
                             <p className="text-sm text-gray-600">The original BERT model with 12 layers, 12 attention heads, and 110M parameters.</p>
-                            <p className="text-sm text-gray-600 mt-1">Uses WordPiece tokenization and was trained on a large corpus of English text.</p>
+                            <p className="text-sm text-gray-600 mt-1">Uses WordPiece tokenization and ignores capitalization. Trained on BookCorpus and English Wikipedia with masked language modeling and next sentence prediction.</p>
                         </div>
                         <div className="bg-gray-50 p-4 rounded-lg">
                             <h3 className="font-medium text-gray-800 mb-2">RoBERTa Base</h3>
-                            <p className="text-sm text-gray-600">An optimized version of BERT with improved training methodology.</p>
-                            <p className="text-sm text-gray-600 mt-1">Uses Byte-level BPE tokenization and was trained with a dynamic masking pattern.</p>
+                            <p className="text-sm text-gray-600">The same 12-layer, 12-head architecture as BERT with 125M parameters, retrained with dynamic masking, larger batches and no next sentence prediction.</p>
+                            <p className="text-sm text-gray-600 mt-1">Uses byte-level BPE tokenization and is case-sensitive. Spaces are part of its tokens, so spacing can change the result.</p>
                         </div>
                         <div className="bg-gray-50 p-4 rounded-lg">
                             <h3 className="font-medium text-gray-800 mb-2">DistilBERT Base Uncased</h3>
-                            <p className="text-sm text-gray-600">A distilled version of BERT with 6 layers, retaining 95% of BERT's performance with 40% fewer parameters.</p>
-                            <p className="text-sm text-gray-600 mt-1">Uses the same WordPiece tokenization as BERT but runs faster due to its smaller size.</p>
+                            <p className="text-sm text-gray-600">A distilled version of BERT with 6 layers, 12 attention heads, and 67M parameters. Its authors report 97% of BERT's language understanding at 40% smaller size.</p>
+                            <p className="text-sm text-gray-600 mt-1">Uses the same uncased WordPiece tokenization as BERT, and its authors report it runs 60% faster.</p>
                         </div>
                         <div className="bg-gray-50 p-4 rounded-lg">
                             <h3 className="font-medium text-gray-800 mb-2">TinyBERT 6 Layer</h3>
-                            <p className="text-sm text-gray-600">A compressed BERT model using knowledge distillation, optimized for masked language modeling.</p>
-                            <p className="text-sm text-gray-600 mt-1">Significantly smaller than BERT while maintaining good performance on many tasks.</p>
+                            <p className="text-sm text-gray-600">A BERT model with 6 layers, 12 attention heads, and 67M parameters, with a masked language modeling head.</p>
+                            <p className="text-sm text-gray-600 mt-1">A community checkpoint (EdwinXhen/TinyBert_6Layer_MLM) published without a model card, so its training details are undocumented. Uses uncased WordPiece tokenization.</p>
                         </div>
                     </div>
                 </div>
@@ -224,11 +224,11 @@ const AboutPage: React.FC = () => {
                             2. The model will predict the most likely words to fill that position.
                         </p>
                         <p className="text-sm text-gray-600 mb-2">
-                            3. Attention visualizations reveal how attention patterns change before and after masking.
+                            3. Choose a predicted word to compare attention before and after it replaces the original.
                         </p>
                         <p className="text-sm text-gray-600">
-                            4. Masked tokens often receive more focused attention as the model attempts to reconstruct
-                            the original word, showing how contextual information flows to masked positions.
+                            4. Each percentage is the word's probability across the model's whole vocabulary, so the
+                            words shown do not need to add up to 100%.
                         </p>
                     </div>
                 </div>
@@ -252,6 +252,21 @@ const AboutPage: React.FC = () => {
                             <a href="https://arxiv.org/abs/2005.00928" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
                                 Quantifying Attention Flow in Transformers (Abnar & Zuidema, 2020)
                             </a> - Paper introducing attention rollout and attention flow methods.
+                        </li>
+                        <li>
+                            <a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                                BERT: Pre-training of Deep Bidirectional Transformers (Devlin et al., 2018)
+                            </a> - Paper introducing BERT.
+                        </li>
+                        <li>
+                            <a href="https://arxiv.org/abs/1907.11692" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                                RoBERTa: A Robustly Optimized BERT Pretraining Approach (Liu et al., 2019)
+                            </a> - Paper introducing RoBERTa.
+                        </li>
+                        <li>
+                            <a href="https://arxiv.org/abs/1910.01108" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                                DistilBERT, a distilled version of BERT (Sanh et al., 2019)
+                            </a> - Paper introducing DistilBERT.
                         </li>
                         <li>
                             <a href="https://arxiv.org/abs/1909.10351" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
