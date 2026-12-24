@@ -1,6 +1,8 @@
 # BERT Attention Visualizer Frontend
 
-A visual interface for exploring attention patterns in transformer-based language models like BERT, RoBERTa, DistilBERT, and TinyBERT.
+A visual interface for exploring attention patterns in transformer-based language models like BERT, RoBERTa, DistilBERT, and TinyBERT. Built with React, TypeScript, Vite, Tailwind CSS and D3.
+
+See the [main README](../README.md) for the live demo, screenshots and system architecture.
 
 ## Features
 
@@ -16,7 +18,7 @@ A visual interface for exploring attention patterns in transformer-based languag
 - BERT Base Uncased (12 layers, 768 hidden dimensions)
 - RoBERTa Base (12 layers, 768 hidden dimensions)
 - DistilBERT Base Uncased (6 layers, 768 hidden dimensions)
-- TinyBERT 6 Layer (6 layers, knowledge distilled from BERT)
+- TinyBERT 6 Layer (6 layers, 768 hidden dimensions; community checkpoint without a model card)
 
 ## Attention Visualization Methods
 
@@ -41,8 +43,8 @@ This frontend is designed to work with the FastAPI backend. The integration enab
 
 ### Prerequisites
 
-- Node.js 16+
-- npm or yarn
+- Node.js 20+ and npm
+- The [backend](../backend/README.md) running at http://localhost:8000
 
 ### Installation
 
@@ -82,5 +84,7 @@ If you experience issues with the backend integration:
 ## Development Notes
 
 - The `services/modelService.ts` file contains all the API communication with the backend
-- Fallback mechanisms are implemented in case the backend is not available
-- The Vite dev server is configured to proxy API requests to the backend 
+- The backend is required. Only the model list has a built-in fallback; other failed requests show an error message
+- In development, Vite proxies `/api` to the backend. In production, requests go to `VITE_API_URL`
+- Run `npm run lint` and `npm run build` before pushing; the build also checks types
+ 

@@ -2,6 +2,8 @@
 
 A tool for visualizing attention patterns in BERT, RoBERTa, DistilBERT, and TinyBERT models.
 
+**[Live demo](https://bert-attention-visualizer.vercel.app)** · [Screenshots](#screenshots) · [System architecture](#system-architecture) · [Local development](#local-development) · [Documentation](docs/00-index.md)
+
 ## Features
 
 - **Multiple Transformer Models**: Supports BERT, RoBERTa, DistilBERT, and TinyBERT models
@@ -32,7 +34,7 @@ A tool for visualizing attention patterns in BERT, RoBERTa, DistilBERT, and Tiny
 
 </details>
 
-## Architecture
+## System Architecture
 
 ```mermaid
 flowchart LR
@@ -62,7 +64,7 @@ flowchart LR
 | `POST /predict_masked` | Top predictions for a masked word |
 | `POST /attention_comparison` | Attention before and after replacing a word |
 
-### Project structure
+### Project Structure
 
 ```
 frontend/src/
@@ -106,10 +108,10 @@ For frontend deployment:
 - `VERCEL_TOKEN`: Your Vercel API token
 - `VERCEL_ORG_ID`: Your Vercel organization ID
 - `VERCEL_PROJECT_ID`: Your Vercel project ID
-- `HUGGINGFACE_SPACE_URL`: The URL of your Hugging Face Space (e.g., https://your-username-bert-visualizer.hf.space)
+- `HUGGINGFACE_SPACE_URL`: The URL of your Hugging Face Space, without a trailing slash (e.g., `https://your-username-bert-visualizer.hf.space`)
 
 For backend deployment:
-- `HUGGINGFACE_TOKEN`: Your Hugging Face API token
+- `HUGGINGFACE_TOKEN`: A Hugging Face API token with write access
 - `HUGGINGFACE_SPACE_ID`: Your Hugging Face Space ID (e.g., username/space-name)
 
 In the Hugging Face Space settings, also set the variable `CORS_ALLOW_ORIGINS` to your frontend's address (e.g., `https://your-app.vercel.app`). Without it, browsers block requests from the deployed site.
@@ -138,6 +140,20 @@ You can also trigger deployments manually from the "Actions" tab in GitHub.
 
 ## Local Development
 
+You need Python 3.12+ and Node.js 20+. Run the backend and frontend in separate terminals.
+
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`. Each model is downloaded from Hugging Face the first time you use it.
+
 ### Frontend
 
 ```bash
@@ -146,13 +162,7 @@ npm install
 npm run dev
 ```
 
-### Backend
-
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
+The app runs at `http://localhost:5173`.
 
 ## Connecting Backend and Frontend
 
@@ -163,11 +173,12 @@ uvicorn main:app --reload
 
 1. Open your browser and navigate to `http://localhost:5173`
 2. Select a model from the available options
-3. Enter a sentence to analyze
+3. Enter a sentence of up to 30 words
 4. Explore attention patterns across different layers and heads
 5. Try masking a token by clicking on it to see the model's predictions
 6. Switch between visualization methods (raw, rollout, flow) to gain different insights
-7. Compare attention patterns before and after word replacement
+7. Pick a prediction to compare attention before and after replacing the word
+8. Open **Compare Models** to see two models on the same sentence
 
 ## Supported Models
 
@@ -178,6 +189,12 @@ Currently, the following models are supported:
 - `distilbert-base-uncased`: DistilBERT Base Uncased (6 layers, 768 hidden dimensions)
 - `EdwinXhen/TinyBert_6Layer_MLM`: TinyBERT 6 Layer (6 layers, 768 hidden dimensions; community checkpoint without a model card)
 
-Additional models can be added by modifying the `MODEL_CONFIGS` in the backend's `models.py`.
+To add a model, register it in `MODEL_CONFIGS` in `backend/models.py`, describe it in `frontend/src/data/pretrainedModels.ts`, and add it to the download list in `backend/Dockerfile`.
 
-- [Documentation](docs/00-index.md) — Product requirements and navigation design.
+## References
+
+- Attention rollout and flow: Abnar & Zuidema, [Quantifying Attention Flow in Transformers](https://arxiv.org/abs/2005.00928) (2020)
+
+## License
+
+[MIT](LICENSE)

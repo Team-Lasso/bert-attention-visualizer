@@ -15,85 +15,49 @@ Check out the configuration reference at https://huggingface.co/docs/hub/spaces-
 
 # BERT Attention Visualizer API
 
-This is the backend API for the BERT Attention Visualizer, a tool that allows you to visualize attention patterns in BERT, RoBERTa, DistilBERT, and TinyBERT models.
+This is the FastAPI and PyTorch backend for the BERT Attention Visualizer. It provides tokenization, masked word prediction and attention data for BERT, RoBERTa, DistilBERT and TinyBERT models.
 
-## API Endpoints
-
-- `GET /models` - Get available models
-- `POST /tokenize` - Tokenize text
-- `POST /predict_masked` - Predict masked tokens
-- `POST /attention` - Get attention matrices
-- `POST /attention_comparison` - Compare attention before and after word replacement
-
-## Frontend
-
-The frontend for this application is deployed on Vercel. Visit the live demo at: [BERT Attention Visualizer](https://your-vercel-app-url.vercel.app)
+- Live demo: [bert-attention-visualizer.vercel.app](https://bert-attention-visualizer.vercel.app)
+- Source, screenshots and system architecture: [GitHub](https://github.com/Team-Lasso/bert-attention-visualizer)
 
 ## Local Development
 
-To run this API locally:
+You need Python 3.12 or newer. Package versions are pinned in `requirements.txt`.
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-## About
+The API runs at `http://localhost:8000`, with interactive docs at `/docs`. On Hugging Face Spaces, `app_hf.py` runs the same app on port 7860.
 
-This API powers the BERT Attention Visualizer, which helps researchers and practitioners understand how transformer models like BERT attend to different tokens and how attention patterns change with different inputs.
+## Configuration
 
-# todo:
+| Variable | Default | Purpose |
+|---|---|---|
+| `CORS_ALLOW_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Comma-separated frontend addresses allowed to call the API. Set this in the Space settings for production. |
+| `PORT` | `7860` | Port used by `app_hf.py` |
 
-1.  ~~word replacement UI & it's back end~~ ✓ (Implemented via `/attention_comparison` endpoint)
-2.  extened the attetion page when it have more word.
-3.  ~~backend maybe not correct for attention heatmap and flow~~ ✓ (Rollout and flow follow Abnar & Zuidema, 2020)
-
-# PyTorch Backend
-
-This backend provides a FastAPI service for tokenization, attention visualization, and masked word prediction using PyTorch implementations of BERT and RoBERTa models.
-
-## Requirements
-
-- Python 3.8+
-- PyTorch 2.0.0+
-- Transformers 4.27.4+
-- FastAPI 0.95.0+
-- Uvicorn 0.21.1+
-- Pydantic 2.0.0+
-- NLTK 3.8.1+
-- NumPy 1.24.0+
-- python-multipart 0.0.6+
-
-## Installation
-
-1. Create a virtual environment (recommended):
-
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-2. Install the required packages:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Running the Server
-
-Start the server with:
-
-```bash
-python main.py
-```
-
-This will launch the server at `http://localhost:8000`.
+`.env` is not loaded automatically.
 
 ## API Endpoints
 
 ### GET /models
 
-Returns a list of available models.
+Returns the available models.
+
+Response:
+
+```json
+{
+  "models": [
+    { "id": "bert-base-uncased", "name": "BERT Base Uncased" }
+    // ...other models
+  ]
+}
+```
 
 ### POST /tokenize
 
@@ -123,14 +87,14 @@ Response:
 
 ### POST /predict_masked
 
-Predicts masked tokens using the specified model.
+Masks one word and predicts what could go there. `mask_index` is the token position returned by `/tokenize`, so position 0 is the start token (`[CLS]` or `<s>`). Scores are probabilities across the whole vocabulary.
 
 Request body:
 
 ```json
 {
   "text": "The cat sat on the mat",
-  "mask_index": 1,
+  "mask_index": 2,
   "model_name": "bert-base-uncased",
   "top_k": 10
 }
@@ -141,8 +105,8 @@ Response:
 ```json
 {
   "predictions": [
-    { "word": "the", "score": 0.9 },
-    { "word": "a", "score": 0.05 }
+    { "word": "man", "score": 0.058 },
+    { "word": "girl", "score": 0.037 }
     // ...other predictions
   ]
 }
@@ -195,7 +159,7 @@ Response:
 
 ### POST /attention_comparison
 
-Compares attention patterns before and after replacing a word in the input text. This is useful for analyzing how word replacements affect the model's attention distribution.
+Compares attention patterns before and after replacing a word in the input text. `masked_index` is a token position, as in `/predict_masked`.
 
 Request body:
 
@@ -243,22 +207,8 @@ The API supports three attention visualization methods, which can be specified u
 
 RoBERTa tokens are automatically cleaned to remove the leading 'Ġ' character (which represents spaces in the original RoBERTa tokenizer) for better visualization in the frontend.
 
-## Integration with Frontend
+## Performance
 
-The backend communicates with the frontend through these API endpoints. The `/attention` endpoint is particularly important for the attention visualization features, including the matrix view, parallel view, and attention distribution bar charts.
-
-The `/attention_comparison` endpoint enables a comparative analysis feature in the frontend, allowing users to see how attention patterns change when a word is replaced. This can be used to:
-
-- Analyze semantic shifts in the model's understanding
-- Compare attention flows before and after word replacements
-- Visualize how different word choices affect contextual relationships
-
-## Debugging
-
-For debugging purposes, the backend includes extensive logging for token processing and attention matrix extraction. Check the server logs if you encounter issues with token handling or attention visualization.
-
-## Performance Considerations
-
-- Models are loaded dynamically upon first request and cached for subsequent requests
-- The server supports both CPU and CUDA (GPU) execution if available
-- For large texts, attention matrices can become quite large, so consider limiting input length for better performance
+- Models load on first use and stay in memory. The Docker image already contains the weights.
+- A CUDA GPU is used when one is available; otherwise models run on the CPU.
+- Attention data grows with the square of the sentence length, so the frontend limits input to 30 words.
