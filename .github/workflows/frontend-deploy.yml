@@ -47,11 +47,11 @@ jobs:
         env:
           VITE_API_URL: ${{ secrets.HUGGINGFACE_SPACE_URL }}
 
+      # Uses Vercel's own CLI. To upgrade, change the version here.
       - name: Deploy to Vercel
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          working-directory: ./frontend
-          vercel-args: '--prod'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VITE_API_URL: ${{ secrets.HUGGINGFACE_SPACE_URL }}
+        run: npx --yes vercel@69.10.0 deploy --prod --yes --token="$VERCEL_TOKEN" --build-env VITE_API_URL="$VITE_API_URL"

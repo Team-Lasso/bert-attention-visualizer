@@ -114,7 +114,7 @@ For backend deployment:
 - `HUGGINGFACE_TOKEN`: A Hugging Face API token with write access
 - `HUGGINGFACE_SPACE_ID`: Your Hugging Face Space ID (e.g., username/space-name)
 
-In the Hugging Face Space settings, also set the variable `CORS_ALLOW_ORIGINS` to your frontend's address (e.g., `https://your-app.vercel.app`). Without it, browsers block requests from the deployed site.
+If you host the backend somewhere other than Hugging Face Spaces, set the environment variable `CORS_ALLOW_ORIGINS` to your frontend's address (e.g., `https://your-app.vercel.app`), or browsers will block its requests. Hugging Face Spaces already allows requests from any site.
 
 #### 3. Setup Vercel Project
 
