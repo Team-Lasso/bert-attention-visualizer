@@ -37,7 +37,7 @@ The API runs at `http://localhost:8000`, with interactive docs at `/docs`. On Hu
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CORS_ALLOW_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Comma-separated frontend addresses allowed to call the API. Set this in the Space settings for production. |
+| `CORS_ALLOW_ORIGINS` | The live demo and `http://localhost:5173`, `http://localhost:3000` | Comma-separated frontend addresses allowed to call the API. If you deploy your own frontend, set this in the Space settings. |
 | `PORT` | `7860` | Port used by `app_hf.py` |
 
 `.env` is not loaded automatically.

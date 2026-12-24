@@ -36,7 +36,10 @@ async def force_https(request: Request, call_next):
 # loaded automatically). Use "*" to allow any origin.
 # Trailing slashes are stripped: the CORS spec matches on scheme://host:port only,
 # so "https://example.com/" would never match a real Origin header.
-_default_origins = "http://localhost:5173,http://localhost:3000"
+_default_origins = (
+    "https://bert-attention-visualizer.vercel.app,"
+    "http://localhost:5173,http://localhost:3000"
+)
 allow_origins = [
     origin.strip().rstrip("/")
     for origin in os.environ.get("CORS_ALLOW_ORIGINS", _default_origins).split(",")
