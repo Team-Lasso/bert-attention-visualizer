@@ -8,7 +8,9 @@ from typing import List, Dict, Any, Optional, Tuple
 #############################################
 def compute_attention_rollout(attentions, add_identity: bool = True, debug: bool = False):
     """
-    Compute attention rollout from raw attention matrices
+    Compute attention rollout from raw attention matrices (Abnar & Zuidema, 2020):
+    rollout_l = A_l @ rollout_(l-1), where A_l includes the residual connection.
+    Rows are final-layer tokens and columns are input tokens.
     
     Args:
         attentions: List of attention tensors from the model
@@ -22,14 +24,15 @@ def compute_attention_rollout(attentions, add_identity: bool = True, debug: bool
     seq_len = attentions[0].size(-1)
     rollout = torch.eye(seq_len)
     for i, att in enumerate(attentions):
-        att_avg = att.squeeze(0).mean(dim=0)
+        att_avg = att.squeeze(0).mean(dim=0).cpu()
         if add_identity:
             att_aug = att_avg + torch.eye(seq_len)
         else:
             att_aug = att_avg
         att_aug = att_aug / (att_aug.sum(dim=-1, keepdim=True) + 1e-8)
         att_aug = torch.nan_to_num(att_aug, nan=0.0, posinf=0.0, neginf=0.0)
-        rollout = rollout @ att_aug
+        # Later layers attend to the outputs of earlier ones, so they multiply on the left
+        rollout = att_aug @ rollout
         if debug:
             print(f"[DEBUG] Rollout after layer {i+1}:")
             print(att_aug)
@@ -54,7 +57,9 @@ def compute_attention_rollout(attentions, add_identity: bool = True, debug: bool
 #############################################
 def build_graph(joint_attentions, input_tokens, remove_diag: bool = False, debug: bool = False):
     """
-    Build a graph representation for attention flow computation
+    Build a graph representation for attention flow computation.
+    Node (l, k) is token k after layer l; layer 0 is the input. Edges run from each
+    token to the previous-layer tokens it attends to, as in Abnar & Zuidema (2020).
     
     Args:
         joint_attentions: Joint attention matrices
@@ -72,13 +77,13 @@ def build_graph(joint_attentions, input_tokens, remove_diag: bool = False, debug
     for k in range(seq_len):
         labels[k] = f"0_{k}_{input_tokens[k]}"
     for i in range(1, n_layers + 1):
-        for k_to in range(seq_len):
-            node_to = i * seq_len + k_to
-            labels[node_to] = f"L{i}_{k_to}"
-            for k_from in range(seq_len):
+        for k_from in range(seq_len):
+            node_from = i * seq_len + k_from
+            labels[node_from] = f"L{i}_{k_from}"
+            for k_to in range(seq_len):
                 if remove_diag and (k_from == k_to):
                     continue
-                node_from = (i - 1) * seq_len + k_from
+                node_to = (i - 1) * seq_len + k_to
                 cap = joint_attentions[i - 1][k_from][k_to]
                 capacity[node_from][node_to] = cap
                 if debug:
@@ -99,13 +104,14 @@ def compute_attention_flow_networkx(attentions, add_identity: bool = True, debug
         mask_idx: Index of token to compute flow from (if None, computes flow for all tokens)
         
     Returns:
-        Flow matrix or vector depending on mask_idx
+        Flow matrix or vector depending on mask_idx. Rows are final-layer tokens and
+        columns are input tokens, matching attention rollout.
     """
     num_layers = len(attentions)
     seq_len = attentions[0].size(-1)
     joint_attentions = []
     for att in attentions:
-        att_avg = att.squeeze(0).mean(dim=0)
+        att_avg = att.squeeze(0).mean(dim=0).cpu()
         if add_identity:
             alpha = 0.5
             att_aug = (att_avg + torch.eye(seq_len)) * alpha
@@ -124,31 +130,31 @@ def compute_attention_flow_networkx(attentions, add_identity: bool = True, debug
             if cap > 1e-8:
                 G.add_edge(u, v, capacity=float(cap))
     if mask_idx is not None:
-        source = mask_idx
+        source = num_layers * seq_len + mask_idx
         flow_vector = np.zeros(seq_len)
         if debug:
-            print(f"[DEBUG] Networkx max flow from {labels[source]} to each output node:")
-        for sink in range(num_layers * seq_len, (num_layers + 1) * seq_len):
+            print(f"[DEBUG] Networkx max flow from {labels[source]} to each input node:")
+        for sink in range(seq_len):
             try:
                 flow_value, _ = nx.maximum_flow(G, source, sink, capacity='capacity')
             except Exception:
                 flow_value = 0
-            flow_vector[sink - num_layers * seq_len] = flow_value
+            flow_vector[sink] = flow_value
         flow_vector = flow_vector / (flow_vector.sum() + 1e-8)
         return flow_vector.reshape(1, seq_len)
     else:
         flow_matrix = np.zeros((seq_len, seq_len))
         if debug:
-            print("[DEBUG] Networkx max flow for each input node to each output node:")
+            print("[DEBUG] Networkx max flow from each output node to each input node:")
         for i in range(seq_len):
-            source = i
+            source = num_layers * seq_len + i
             flow_vector = np.zeros(seq_len)
-            for sink in range(num_layers * seq_len, (num_layers + 1) * seq_len):
+            for sink in range(seq_len):
                 try:
                     flow_value, _ = nx.maximum_flow(G, source, sink, capacity='capacity')
                 except Exception:
                     flow_value = 0
-                flow_vector[sink - num_layers * seq_len] = flow_value
+                flow_vector[sink] = flow_value
             # Normalize flow vector to ensure it sums to 1.0 exactly
             flow_sum = flow_vector.sum()
             if flow_sum > 0:

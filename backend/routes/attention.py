@@ -60,7 +60,7 @@ async def get_attention_matrices(request: AttentionRequest):
         
         # Get input tokens - use the same encoding approach as the tokenize endpoint
         if "roberta" in request.model_name.lower():
-            encoding = tokenizer.encode_plus(
+            encoding = tokenizer(
                 request.text, 
                 add_special_tokens=True, 
                 return_tensors="pt",
@@ -72,7 +72,9 @@ async def get_attention_matrices(request: AttentionRequest):
         else:
             # For BERT and DistilBERT
             text = f"[CLS] {request.text} [SEP]"
-            encoding = tokenizer(text, return_tensors="pt")
+            # The text already contains [CLS]/[SEP]; adding them again would make the
+            # attention matrix larger than the token list and shift every label.
+            encoding = tokenizer(text, return_tensors="pt", add_special_tokens=False)
             
             # Map BERT/DistilBERT tokens to words for better visualization
             token_to_word_map = map_bert_tokens_to_words(tokens, request.text)

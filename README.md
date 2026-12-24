@@ -86,7 +86,7 @@ npm run dev
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app:app --reload
+uvicorn main:app --reload
 ```
 
 ## Connecting Backend and Frontend
@@ -111,6 +111,6 @@ Currently, the following models are supported:
 - `bert-base-uncased`: BERT Base Uncased (12 layers, 768 hidden dimensions)
 - `roberta-base`: RoBERTa Base (12 layers, 768 hidden dimensions)
 - `distilbert-base-uncased`: DistilBERT Base Uncased (6 layers, 768 hidden dimensions)
-- `EdwinXhen/TinyBert_6Layer_MLM`: TinyBERT 6 Layer (6 layers, knowledge distilled from BERT)
+- `EdwinXhen/TinyBert_6Layer_MLM`: TinyBERT 6 Layer (6 layers, 768 hidden dimensions; community checkpoint without a model card)
 
 Additional models can be added by modifying the `MODEL_CONFIGS` in the backend's `models.py`.

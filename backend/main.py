@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -21,16 +23,32 @@ async def force_https(request: Request, call_next):
         https_url = f"https://{request.headers['host']}{request.url.path}"
         if request.query_params:
             https_url += f"?{request.query_params}"
-        return RedirectResponse(url=https_url, status_code=301)  # Permanent redirect
+        # 308 preserves the request method and body; a 301 would turn the
+        # frontend's POSTs into GETs and break every API call.
+        return RedirectResponse(url=https_url, status_code=308)
         
     # Continue with the request if already HTTPS or no proto header
     return await call_next(request)
 
-# Restrict CORS to your frontend
+# Restrict CORS to your frontend.
+# Set CORS_ALLOW_ORIGINS as a comma-separated list (in the Hugging Face Space
+# settings for production, or exported in your shell locally; backend/.env is not
+# loaded automatically). Use "*" to allow any origin.
+# Trailing slashes are stripped: the CORS spec matches on scheme://host:port only,
+# so "https://example.com/" would never match a real Origin header.
+_default_origins = "http://localhost:5173,http://localhost:3000"
+allow_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.environ.get("CORS_ALLOW_ORIGINS", _default_origins).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Update in production
-    allow_credentials=True,
+    allow_origins=allow_origins,
+    # The frontend authenticates nothing and sends no cookies. Leaving this on
+    # would also make a wildcard origin invalid, which browsers reject outright.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

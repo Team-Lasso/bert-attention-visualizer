@@ -201,6 +201,47 @@ def map_bert_tokens_to_words(tokens, original_text):
     
     return token_to_word_map
 
+# Helper function to locate the word a token belongs to
+def word_span_at_token(text, tokenizer, token_index):
+    """
+    Return the (start, end) character span of the word containing the token at
+    token_index, or None if the index is a special token.
+    token_index counts the leading special token, matching the /tokenize response.
+    Subword pieces belong to one word; punctuation is its own word.
+    """
+    encoding = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)
+    word_ids = encoding.word_ids()
+    position = token_index - 1
+    if position < 0 or position >= len(word_ids) or word_ids[position] is None:
+        return None
+    
+    spans = [span for word_id, span in zip(word_ids, encoding["offset_mapping"])
+             if word_id == word_ids[position]]
+    return spans[0][0], spans[-1][1]
+
+# Helper function to mask exactly the word a token belongs to
+def mask_word_at_token(text, tokenizer, token_index):
+    """Return (word, masked_text), or None if the index is a special token."""
+    span = word_span_at_token(text, tokenizer, token_index)
+    if span is None:
+        return None
+    start, end = span
+    return text[start:end], text[:start] + tokenizer.mask_token + text[end:]
+
+# Helper function to replace exactly the word a token belongs to
+def replace_word_at_token(text, tokenizer, token_index, replacement):
+    """Return the text with the word replaced, or None if the index is a special token."""
+    span = word_span_at_token(text, tokenizer, token_index)
+    if span is None or not replacement:
+        return None
+    before, after = text[:span[0]], text[span[1]:]
+    # Replacing punctuation with a word must not glue it to its neighbours
+    if before and before[-1].isalnum() and replacement[0].isalnum():
+        before += " "
+    if after and after[0].isalnum() and replacement[-1].isalnum():
+        after = " " + after
+    return before + replacement + after
+
 # Helper function to load models on demand
 def get_model_and_tokenizer(model_name, debug=False):
     if model_name not in MODEL_CONFIGS:

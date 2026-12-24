@@ -94,8 +94,15 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
         masked_token_text = tokens[request.mask_index]["text"]
         print(f"Masking token: '{masked_token_text}' at index {request.mask_index}")
         
+        # Mask the exact word at mask_index. The word-matching approaches below are
+        # only fallbacks for when the index doesn't identify a maskable word.
+        exact_match = mask_word_at_token(request.text, tokenizer, request.mask_index)
+        
         # For RoBERTa, use a specialized approach for handling punctuation and regular tokens
-        if "roberta" in request.model_name:
+        if exact_match and ("roberta" in request.model_name or not x_token_to_mask):
+            text_with_mask = exact_match[1]
+            print(f"Masking '{exact_match[0]}' at token index {request.mask_index}: '{text_with_mask}'")
+        elif "roberta" in request.model_name:
             print("\n=== ROBERTA MASKING APPROACH ===")
             
             # Check if the token is a punctuation token
@@ -112,7 +119,7 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                 print(f"Handling punctuation token: '{masked_token_text}'")
                 
                 # Directly encode to get original token positions
-                encoding = tokenizer.encode_plus(
+                encoding = tokenizer(
                     request.text,
                     add_special_tokens=True,
                     return_tensors="pt"
@@ -146,7 +153,7 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                                 
                                 # Try masking position
                                 print(f"Testing mask at position {i}: '{test_text}'")
-                                test_encoding = tokenizer.encode_plus(
+                                test_encoding = tokenizer(
                                     test_text,
                                     add_special_tokens=True,
                                     return_tensors="pt"
@@ -192,7 +199,7 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                 for attempt in words_to_try:
                     print(f"\nTrying mask at position {attempt['position']}: '{attempt['masked_text']}'")
                     # Tokenize this attempt
-                    test_encoding = tokenizer.encode_plus(
+                    test_encoding = tokenizer(
                         attempt["masked_text"],
                         add_special_tokens=True,
                         return_tensors="pt"
@@ -235,7 +242,14 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                 
                 # Find this word in the original text
                 word_found = False
+                if exact_match and exact_match[0].lower() == explicit_word_to_mask.lower():
+                    text_with_mask = exact_match[1]
+                    print(f"Header matches token at mask index: '{text_with_mask}'")
+                    word_found = True
+                
                 for i, word in enumerate(original_words):
+                    if word_found:
+                        break
                     if word.lower() == explicit_word_to_mask.lower():
                         print(f"Found explicit word '{word}' at position {i}")
                         masked_words = original_words.copy()
@@ -258,11 +272,11 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                     mask_token_index = mask_token_index[0].item()
                     
                     logits = outputs.logits
-                    mask_token_logits = logits[0, mask_token_index, :]
+                    mask_token_probs = logits[0, mask_token_index, :].softmax(dim=-1)
                     
                     # Get top 5 tokens
                     top_k = 10
-                    top_n_tokens = torch.topk(mask_token_logits, top_k, dim=0)
+                    top_n_tokens = torch.topk(mask_token_probs, top_k, dim=0)
                     
                     print("\nTop predictions:")
                     predictions = []
@@ -365,7 +379,7 @@ async def predict_masked_token(request: MaskPredictionRequest, x_token_to_mask: 
                         
                         # If that doesn't work, try to directly place the masked token at a position
                         try:
-                            test_encoding = tokenizer.encode_plus(
+                            test_encoding = tokenizer(
                                 text_with_mask,
                                 add_special_tokens=True,
                                 return_tensors="pt"

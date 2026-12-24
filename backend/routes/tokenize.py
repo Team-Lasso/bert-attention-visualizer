@@ -15,7 +15,7 @@ async def tokenize_text(request: TokenizeRequest):
         if "roberta" in request.model_name:
             # For RoBERTa, we'll encode with the tokenizer and decode to get the individual tokens
             # Remove return_offsets_mapping which causes issues with Python tokenizers
-            encoding = tokenizer.encode_plus(
+            encoding = tokenizer(
                 request.text, 
                 add_special_tokens=True, 
                 return_tensors="pt",

@@ -35,7 +35,7 @@ To run this API locally:
 
 ```bash
 pip install -r requirements.txt
-uvicorn app:app --reload
+uvicorn main:app --reload
 ```
 
 ## About
@@ -46,7 +46,7 @@ This API powers the BERT Attention Visualizer, which helps researchers and pract
 
 1.  ~~word replacement UI & it's back end~~ ✓ (Implemented via `/attention_comparison` endpoint)
 2.  extened the attetion page when it have more word.
-3.  backend maybe not correct for attention heatmap and flow
+3.  ~~backend maybe not correct for attention heatmap and flow~~ ✓ (Rollout and flow follow Abnar & Zuidema, 2020)
 
 # PyTorch Backend
 
@@ -227,7 +227,7 @@ Response:
 - `bert-base-uncased`: BERT Base Uncased model (12 layers, 768 hidden dimensions)
 - `roberta-base`: RoBERTa Base model (12 layers, 768 hidden dimensions)
 - `distilbert-base-uncased`: DistilBERT Base Uncased model (6 layers, 768 hidden dimensions)
-- `EdwinXhen/TinyBert_6Layer_MLM`: TinyBERT 6 Layer model (6 layers, knowledge distilled from BERT)
+- `EdwinXhen/TinyBert_6Layer_MLM`: TinyBERT 6 Layer model (6 layers, 768 hidden dimensions; community checkpoint without a model card)
 
 ## Attention Visualization Methods
 
