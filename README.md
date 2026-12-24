@@ -2,7 +2,7 @@
 
 A tool for visualizing attention patterns in BERT, RoBERTa, DistilBERT, and TinyBERT models.
 
-**[Live demo](https://bert-attention-visualizer.vercel.app)** · [Screenshots](#screenshots) · [System architecture](#system-architecture) · [Local development](#local-development) · [Documentation](docs/00-index.md)
+**[Live demo](https://bert-attention-visualizer-seven.vercel.app)** · [Screenshots](#screenshots) · [System architecture](#system-architecture) · [Local development](#local-development) · [Documentation](docs/00-index.md)
 
 ## Features
 

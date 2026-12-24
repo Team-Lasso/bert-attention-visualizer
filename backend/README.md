@@ -17,7 +17,7 @@ Check out the configuration reference at https://huggingface.co/docs/hub/spaces-
 
 This is the FastAPI and PyTorch backend for the BERT Attention Visualizer. It provides tokenization, masked word prediction and attention data for BERT, RoBERTa, DistilBERT and TinyBERT models.
 
-- Live demo: [bert-attention-visualizer.vercel.app](https://bert-attention-visualizer.vercel.app)
+- Live demo: [bert-attention-visualizer-seven.vercel.app](https://bert-attention-visualizer-seven.vercel.app)
 - Source, screenshots and system architecture: [GitHub](https://github.com/Team-Lasso/bert-attention-visualizer)
 
 ## Local Development

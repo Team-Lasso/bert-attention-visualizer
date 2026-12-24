@@ -37,7 +37,7 @@ async def force_https(request: Request, call_next):
 # Trailing slashes are stripped: the CORS spec matches on scheme://host:port only,
 # so "https://example.com/" would never match a real Origin header.
 _default_origins = (
-    "https://bert-attention-visualizer.vercel.app,"
+    "https://bert-attention-visualizer-seven.vercel.app,"
     "http://localhost:5173,http://localhost:3000"
 )
 allow_origins = [
